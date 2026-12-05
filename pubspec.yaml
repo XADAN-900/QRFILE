@@ -19,7 +19,7 @@ dependencies:
   share_plus: ^10.1.4
   path_provider: ^2.1.5
   shared_preferences: ^2.3.3
-  pdfx: ^2.8.0
+  pdfx: 2.8.0
   video_player: ^2.9.2
   audioplayers: ^6.1.0
   flutter_highlight: ^0.7.0
