@@ -28,7 +28,7 @@ class StreamSendScreen extends StatefulWidget {
 }
 
 class _StreamSendScreenState extends State<StreamSendScreen> {
-  StreamSpeed _speed = StreamSpeed.normal;
+  late final StreamSpeed _speed = autoSpeedFor(widget.payload.length);
   late FountainEncoder _enc;
   int _seed = 0;
   QrMatrixSet? _frame;
@@ -123,11 +123,11 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  const Text(
                     'AKIŞ QR • Alıcı "QR Kod Tara" ekranını açıp kamerayı bu koda tutsun. '
                     'Kaçırılan kareler otomatik telafi edilir.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -138,30 +138,19 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                   ),
                   if (_frame != null)
                     Text(
+                      textAlign: TextAlign.center,
                       'QR sürümü ${_frame!.version} • ${_speed.fps} kare/sn • '
                       '${_speed.blockSize} bayt/kare',
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Expanded(
-                        child: SegmentedButton<StreamSpeed>(
-                          style: SegmentedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            selectedForegroundColor: Colors.black,
-                            selectedBackgroundColor: const Color(0xFF22D3EE),
-                          ),
-                          segments: [
-                            for (final s in StreamSpeed.values)
-                              ButtonSegment(value: s, label: Text(s.label)),
-                          ],
-                          selected: {_speed},
-                          showSelectedIcon: false,
-                          onSelectionChanged: (v) {
-                            setState(() => _speed = v.first);
-                            _restart();
-                          },
+                      Flexible(
+                        child: Text(
+                          'Hız: otomatik (${_speed.label}, dosya boyutuna göre)',
+                          style: const TextStyle(color: Color(0xFF22D3EE), fontSize: 12),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -175,13 +164,9 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                           }
                         },
                         icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                        tooltip: _paused ? 'Devam' : 'Duraklat',
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Alım zorlanıyorsa "Güvenli" seçin (hız değişince alım baştan başlar).',
-                    style: TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                 ],
               ),

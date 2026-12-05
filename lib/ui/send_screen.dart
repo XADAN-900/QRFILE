@@ -232,7 +232,7 @@ class _SendScreenState extends State<SendScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Dosya Gönder')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + MediaQuery.of(context).padding.bottom),
         children: [
           if (_path == null && !_busy)
             EmptyHint(
@@ -380,12 +380,15 @@ class _SendScreenState extends State<SendScreen> {
                       style: TextStyle(color: cs.onPrimaryContainer),
                     ),
                     const SizedBox(height: 10),
-                    for (final sp in StreamSpeed.values)
-                      Text(
-                        '• ${sp.label}: ≈ ${formatDuration(Duration(seconds: (r.payload!.bytes.length / sp.effectiveBytesPerSecond).ceil()))}',
+                    Builder(builder: (_) {
+                      final sp = autoSpeedFor(r.payload!.bytes.length);
+                      return Text(
+                        'Hız otomatik seçildi: ${sp.label} (${sp.fps} kare/sn)\n'
+                        'Tahmini süre ≈ ${formatDuration(Duration(seconds: (r.payload!.bytes.length / sp.effectiveBytesPerSecond).ceil()))}',
                         style: TextStyle(
-                            color: cs.onPrimaryContainer, fontWeight: FontWeight.w600),
-                      ),
+                            color: cs.onPrimaryContainer, fontWeight: FontWeight.w700),
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -444,7 +447,7 @@ class _SendScreenState extends State<SendScreen> {
                   child: Text(
                     'Dosya standart QR kapasitesini aştığı için 3 katmanlı RENKLİ QR '
                     'oluşturuldu (yine tek kod). Alıcı, "QR Kod Tara" ekranındaki '
-                    '"Renkli QR – Fotoğraf Çek" seçeneğini kullanmalı.',
+                    '"Fotoğrafla Oku" seçeneğini kullanmalı.',
                     style: TextStyle(color: cs.onTertiaryContainer),
                   ),
                 ),

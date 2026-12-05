@@ -133,7 +133,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   text: 'Gönderdiğiniz ve aldığınız dosyalar burada listelenir.',
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + MediaQuery.of(context).padding.bottom),
                   itemCount: items.length,
                   itemBuilder: (_, i) {
                     final e = items[i];

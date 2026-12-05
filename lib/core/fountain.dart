@@ -281,7 +281,7 @@ extension StreamSpeedInfo on StreamSpeed {
   int get fps => switch (this) {
         StreamSpeed.safe => 5,
         StreamSpeed.normal => 7,
-        StreamSpeed.fast => 9,
+        StreamSpeed.fast => 10,
       };
   String get label => switch (this) {
         StreamSpeed.safe => 'Güvenli',
@@ -291,6 +291,14 @@ extension StreamSpeedInfo on StreamSpeed {
 
   /// Kaçırılan kareler ve fountain fazlalığı hesaba katılmış tahmini hız (bayt/sn).
   double get effectiveBytesPerSecond => blockSize * fps * 0.75;
+}
+
+/// Dosya boyutuna göre otomatik hız: küçük dosyalarda en güvenilir ayar
+/// (süre zaten kısa), büyük dosyalarda daha büyük kareler ve daha yüksek hız.
+StreamSpeed autoSpeedFor(int payloadBytes) {
+  if (payloadBytes <= 48 * 1024) return StreamSpeed.safe;
+  if (payloadBytes <= 768 * 1024) return StreamSpeed.normal;
+  return StreamSpeed.fast;
 }
 
 String formatDuration(Duration d) {

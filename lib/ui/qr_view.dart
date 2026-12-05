@@ -138,7 +138,7 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
                       ),
                       Text(
                         widget.qr.kind == QrKind.color
-                            ? 'Renkli QR • Alıcı "Renkli QR – Fotoğraf Çek" ile taramalı'
+                            ? 'Renkli QR • Alıcı "Fotoğrafla Oku" ile taramalı'
                             : 'Ekran parlaklığını artırın ve telefonu sabit tutun',
                         style: const TextStyle(color: Colors.white70, fontSize: 12),
                       ),

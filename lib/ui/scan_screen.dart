@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +17,7 @@ import '../core/mosaic.dart';
 
 import '../core/payload.dart';
 import '../core/qr_engine.dart';
+import 'plain_qr_screen.dart';
 import 'receive_screen.dart';
 import 'widgets.dart';
 
@@ -81,8 +84,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   void _onDetect(BarcodeCapture capture) {
     if (_handling) return;
     for (final b in capture.barcodes) {
-      final raw = b.rawValue;
-      if (raw == null) continue;
+      final bytes = b.rawBytes;
+      final raw = b.rawValue ??
+          (bytes != null ? utf8.decode(bytes, allowMalformed: true) : null);
+      if (raw == null || raw.isEmpty) continue;
       if (isAnimatedFrame(raw)) {
         _onFrame(raw);
         continue;
@@ -92,15 +97,34 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         continue;
       }
       if (isColorLayerText(raw)) {
-        _hint('Bu renkli bir QRFILE kodu. Aşağıdan "Renkli QR – Fotoğraf Çek" seçin.');
+        _hint('Bu renkli bir QRFILE kodu. Aşağıdan "Fotoğrafla Oku" seçin.');
         continue;
       }
       if (raw.trim().startsWith('QFS')) {
         _process([raw]);
         return;
       }
-      _hint('Bu QR kod bir QRFILE kodu değil.');
+      // QRFILE olmayan her QR: içeriği göster (akış/mozaik alımı sürmüyorsa).
+      if (_dec == null && _mos == null) {
+        _openPlain(raw);
+        return;
+      }
     }
+  }
+
+  bool _isQrFile(String t) {
+    final x = t.trim();
+    return x.startsWith('QFS') || x.startsWith('QFC') || x.startsWith('QFM') || x.startsWith('QFA');
+  }
+
+  Future<void> _openPlain(String text) async {
+    setState(() => _handling = true);
+    await _safeStop();
+    if (!mounted) return;
+    await Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => PlainQrScreen(text: text)),
+    );
   }
 
   /// Mozaik parçası ekler; dosya tamamlanıp işleme alındıysa true.
@@ -236,6 +260,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         found.addAll(await compute(decodeQrImage, bytes));
       }
       final texts = found.toList();
+      if (texts.isNotEmpty && !texts.any(_isQrFile)) {
+        await _openPlain(texts.first);
+        return;
+      }
       for (final t in texts.where(isMosaicTile)) {
         if (_addMosaic(t)) return;
       }
@@ -273,6 +301,12 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     }
   }
 
+  Widget _overlayCard({required Widget child}) => Material(
+        color: Colors.black.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(padding: const EdgeInsets.all(14), child: child),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -294,179 +328,194 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: MobileScanner(
-              controller: _c,
-              onDetect: _onDetect,
-              errorBuilder: (context, error, child) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    error.errorCode == MobileScannerErrorCode.permissionDenied
-                        ? 'Kamera izni verilmedi. Ayarlardan QRFILE için kamera iznini açın '
-                            'veya aşağıdan galeriden görsel seçin.'
-                        : 'Kamera başlatılamadı (${error.errorCode.name}).',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          IgnorePointer(
-            child: Center(
-              child: LayoutBuilder(builder: (context, c) {
-                final s = c.biggest.shortestSide * 0.78;
-                return Container(
-                  width: s,
-                  height: s,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white, width: 3),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                );
-              }),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 20,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        top: false,
+        child: Stack(
+          children: [
+            Column(
               children: [
-                const Text(
-                  'Standart QR kodları otomatik okunur.\nRenkli QR için fotoğraf çekin.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: _handling ? null : () => _fromImage(ImageSource.camera),
-                  icon: const Icon(Icons.photo_camera_rounded),
-                  label: const Text('Renkli QR – Fotoğraf Çek'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white54),
-                  ),
-                  onPressed: _handling ? null : () => _fromImage(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_rounded),
-                  label: const Text('Galeriden QR Görseli Seç'),
-                ),
-              ],
-            ),
-          ),
-          if (_mos != null && _dec == null && _busyText == null)
-            Positioned(
-              left: 16,
-              right: 16,
-              top: 12,
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(18),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                // Kamera alanı: tarama çerçevesi bu alanın ortasında (üstte).
+                Expanded(
+                  child: Stack(
                     children: [
-                      Text(
-                        'QR Mozaik okunuyor • ${_mos!.count}/${_mos!.total} QR',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      Positioned.fill(
+                        child: MobileScanner(
+                          controller: _c,
+                          onDetect: _onDetect,
+                          errorBuilder: (context, error, child) => Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                error.errorCode == MobileScannerErrorCode.permissionDenied
+                                    ? 'Kamera izni verilmedi. Ayarlardan QRFILE için kamera '
+                                        'iznini açın veya aşağıdan galeriden görsel seçin.'
+                                    : 'Kamera başlatılamadı (${error.errorCode.name}).',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 6),
-                      LinearProgressIndicator(
-                        value: _mos!.count / _mos!.total,
-                        minHeight: 8,
-                        borderRadius: BorderRadius.circular(4),
+                      IgnorePointer(
+                        child: LayoutBuilder(builder: (context, c) {
+                          final side = min(c.maxWidth * 0.82, c.maxHeight * 0.82);
+                          return Center(
+                            child: Container(
+                              width: side,
+                              height: side,
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.white, width: 3),
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                            ),
+                          );
+                        }),
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Görselin tamamını kadraja alın; eksik kalanlar için kamerayı yavaşça gezdirin.',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
-                      ),
+                      if (_mos != null && _dec == null)
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          top: 12,
+                          child: _overlayCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'QR Mozaik okunuyor • ${_mos!.count}/${_mos!.total} QR',
+                                  style: const TextStyle(
+                                      color: Colors.white, fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 6),
+                                LinearProgressIndicator(
+                                  value: _mos!.count / _mos!.total,
+                                  minHeight: 8,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Görselin tamamını kadraja alın; eksikler için kamerayı yavaşça gezdirin.',
+                                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (_dec != null)
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          top: 12,
+                          child: _overlayCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.motion_photos_on_rounded,
+                                        color: Color(0xFF22D3EE)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Akış QR alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}',
+                                        style: const TextStyle(
+                                            color: Colors.white, fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => setState(() => _dec = null),
+                                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                                      tooltip: 'Alımı iptal et',
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                LinearProgressIndicator(
+                                  value: _dec!.progress,
+                                  minHeight: 8,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${_dec!.known}/${_dec!.k} blok • ${_dec!.framesUsed} kare • '
+                                  '${formatBytes(_dec!.length)} • Telefonu sabit tutun',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-              ),
-            ),
-          if (_dec != null && _busyText == null)
-            Positioned(
-              left: 16,
-              right: 16,
-              top: 12,
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(18),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
+                // Alt panel: kameranın ALTINDA, sistem çubuğuyla çakışmaz.
+                Container(
+                  color: Colors.black,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const Text(
+                        'Her QR kod okunur. QRFILE kodları dosyaya dönüştürülür.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const SizedBox(height: 10),
                       Row(
                         children: [
-                          const Icon(Icons.motion_photos_on_rounded, color: Color(0xFF22D3EE)),
-                          const SizedBox(width: 8),
                           Expanded(
-                            child: Text(
-                              'Akış QR alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}',
-                              style: const TextStyle(
-                                  color: Colors.white, fontWeight: FontWeight.w700),
+                            child: FilledButton.icon(
+                              onPressed: _handling ? null : () => _fromImage(ImageSource.camera),
+                              icon: const Icon(Icons.photo_camera_rounded),
+                              label: const FittedBox(child: Text('Fotoğrafla Oku')),
                             ),
                           ),
-                          IconButton(
-                            onPressed: () => setState(() => _dec = null),
-                            icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                            tooltip: 'Alımı iptal et',
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white54),
+                              ),
+                              onPressed: _handling ? null : () => _fromImage(ImageSource.gallery),
+                              icon: const Icon(Icons.photo_library_rounded),
+                              label: const FittedBox(child: Text('Galeriden')),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      LinearProgressIndicator(
-                        value: _dec!.progress,
-                        minHeight: 8,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${_dec!.known}/${_dec!.k} blok • ${_dec!.framesUsed} kare • '
-                        '${formatBytes(_dec!.length)} • Telefonu sabit tutun',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
-                      ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
-          if (_busyText != null)
-            Positioned.fill(
-              child: Container(
-                color: Colors.black87,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 16),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Text(_busyText!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white)),
-                      ),
-                    ],
+            if (_busyText != null)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black87,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 16),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(_busyText!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white)),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

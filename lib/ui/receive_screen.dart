@@ -106,7 +106,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.fromHistory ? 'Alınan Dosya' : 'Dosya Alındı')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + MediaQuery.of(context).padding.bottom),
         children: [
           FileHeaderCard(name: f.fileName, size: f.data.length),
           const SizedBox(height: 12),
