@@ -9,7 +9,7 @@
 Uygulama çalışırken internet kullanmaz; telefonun dili neyse o dosyayı yükler.
 Çeviri yapılamazsa (ağ hatası vb.) mevcut çeviriler korunur, eksikler İngilizce kalır.
 
-Kullanım:  python3 tool/translate_all.py [--offline]
+Kullanım:  python3 -u tool/translate_all.py [--offline] [--budget DAKIKA]
 """
 import concurrent.futures as cf
 import glob
@@ -24,9 +24,33 @@ MANUAL = os.path.join(ROOT, 'tool', 'l10n', 'manual')
 OUT = os.path.join(ROOT, 'assets', 'l10n')
 CACHE = os.path.join(ROOT, 'tool', 'l10n', 'auto_cache.json')
 
+# Google Translate'in desteklediği tüm diller (Google kodları)
+GOOGLE_LANGS = '''af sq am ar hy as ay az bm eu be bn bho bs bg ca ceb ny zh-CN zh-TW co hr cs da dv
+doi nl eo et ee tl fi fr fy gl ka de el gn gu ht ha haw iw hi hmn hu is ig ilo id ga it ja jw kn kk
+km rw gom ko kri ku ckb ky lo la lv ln lt lg lb mk mai mg ms ml mt mi mr mni-Mtei lus mn my ne no
+or om ps fa pl pt pa qu ro ru sm sa gd nso sr st sn sd si sk sl so es su sw sv tg ta tt te th ti ts
+tr tk ak uk ur ug uz vi cy xh yi yo zu'''.split()
+
 # Google kodu -> uygulamanın kullandığı dil kodu (Android Locale.languageCode)
-GOOGLE_TO_APP = {'iw': 'he', 'jw': 'jv', 'zh-CN': 'zh', 'zh-TW': 'zh-TW', 'tl': 'fil'}
-SKIP = {'en', 'auto'}
+GOOGLE_TO_APP = {'iw': 'he', 'jw': 'jv', 'zh-CN': 'zh', 'zh-TW': 'zh-TW', 'tl': 'fil',
+                 'gom': 'kok', 'mni-Mtei': 'mni'}
+ENDPOINT = 'https://translate.googleapis.com/translate_a/single'
+
+
+class GoogleClient:
+    """Google Translate (ücretsiz uç nokta, API anahtarı yok) için zaman aşımlı istemci."""
+
+    def __init__(self, source, target):
+        import requests
+        self.s = requests.Session()
+        self.src, self.tgt = source, target
+
+    def translate(self, text):
+        r = self.s.get(ENDPOINT, params={'client': 'gtx', 'sl': self.src, 'tl': self.tgt,
+                                         'dt': 't', 'q': text}, timeout=25)
+        r.raise_for_status()
+        data = r.json()
+        return ''.join(seg[0] for seg in data[0] if seg and seg[0])
 
 LIT = re.compile(r"\b(?:L|QrFileException)\(\s*'((?:[^'\\\n]|\\.)*)'")
 
@@ -58,7 +82,7 @@ def placeholders(s):
     return sorted(set(re.findall(r'\{\d\}', s)))
 
 
-def chunks(items, limit=4200):
+def chunks(items, limit=1500):
     cur, size = [], 0
     for i, t in items:
         line = '§%d§ %s' % (i, t.replace('\n', ' ¶ '))
@@ -88,26 +112,32 @@ def parse_chunk(text):
     return out
 
 
-def translate_language(gcode, keys, translator_cls, retries=3):
+def translate_language(gcode, keys, translator_cls, retries=3, deadline=None):
     """Bir dile, verilen tüm anahtarları çevirir. {anahtar: çeviri} döner."""
     tr = translator_cls(source='en', target=gcode)
     result = {}
+    single_budget = 25  # parça çözülemezse tek tek deneme sınırı
     items = list(enumerate(keys))
     for chunk in chunks(items):
         text = '\n'.join(line for _, line in chunk)
+        got = {}
         for attempt in range(retries):
+            if deadline and time.time() > deadline:
+                return result
             try:
                 got = parse_chunk(tr.translate(text) or '')
                 break
             except Exception:
-                got = {}
                 time.sleep(2 * (attempt + 1))
         for i, _ in chunk:
             v = got.get(i)
             if v is not None:
                 v = norm_placeholders(v)
             if v is None or not v or placeholders(v) != placeholders(keys[i]):
-                # Tek tek yeniden dene
+                # Tek tek yeniden dene (sınırlı sayıda)
+                if single_budget <= 0 or (deadline and time.time() > deadline):
+                    continue
+                single_budget -= 1
                 try:
                     v = norm_placeholders(tr.translate(keys[i]) or '')
                 except Exception:
@@ -130,16 +160,15 @@ def main():
     if os.path.exists(CACHE):
         cache = json.load(open(CACHE, encoding='utf-8'))
 
-    langs = {}  # app_code -> google_code
+    budget_min = 15
+    if '--budget' in sys.argv:
+        budget_min = float(sys.argv[sys.argv.index('--budget') + 1])
+    deadline = time.time() + budget_min * 60
+    langs = {GOOGLE_TO_APP.get(g, g): g for g in GOOGLE_LANGS}
+    print('Google dilleri:', len(langs))
     if not offline:
         try:
-            from deep_translator import GoogleTranslator
-            supported = GoogleTranslator().get_supported_languages(as_dict=True)
-            for _, g in supported.items():
-                if g in SKIP:
-                    continue
-                langs[GOOGLE_TO_APP.get(g, g)] = g
-            print('Google dilleri:', len(langs))
+            print('Bağlantı testi:', GoogleClient('en', 'de').translate('Save file'))
         except Exception as e:  # ağ yoksa yalnızca mevcut çeviriler
             print('Otomatik çeviri kullanılamıyor:', e)
             offline = True
@@ -153,10 +182,9 @@ def main():
             todo[app] = (g, missing)
 
     if todo and not offline:
-        from deep_translator import GoogleTranslator
         print('Çevrilecek dil:', len(todo))
-        with cf.ThreadPoolExecutor(max_workers=6) as ex:
-            futs = {ex.submit(translate_language, g, miss, GoogleTranslator): app
+        with cf.ThreadPoolExecutor(max_workers=8) as ex:
+            futs = {ex.submit(translate_language, g, miss, GoogleClient, 3, deadline): app
                     for app, (g, miss) in todo.items()}
             for fut in cf.as_completed(futs):
                 app = futs[fut]
@@ -166,7 +194,7 @@ def main():
                     print(app, 'HATA', e)
                     continue
                 cache.setdefault(app, {}).update(res)
-                print('%-8s +%d' % (app, len(res)))
+                print('%-8s +%d' % (app, len(res)), flush=True)
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
         json.dump(cache, open(CACHE, 'w', encoding='utf-8'), ensure_ascii=False, indent=0, sort_keys=True)
 
