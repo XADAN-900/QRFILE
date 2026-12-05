@@ -1,0 +1,43 @@
+name: qrfile
+description: "QRFILE - İnternetsiz, tek QR kod ile dosya paylaşımı."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mobile_scanner: 5.2.3
+  zxing2: ^0.2.3
+  image: ^4.3.0
+  archive: ^3.6.1
+  crypto: ^3.0.6
+  file_picker: ^8.1.4
+  image_picker: ^1.1.2
+  share_plus: ^10.1.4
+  path_provider: ^2.1.5
+  shared_preferences: ^2.3.3
+  pdfx: ^2.8.0
+  video_player: ^2.9.2
+  audioplayers: ^6.1.0
+  flutter_highlight: ^0.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_launcher_icons: ^0.14.2
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/icon.png
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "assets/icon/icon_bg.png"
+  adaptive_icon_foreground: "assets/icon/icon_fg.png"
+  min_sdk_android: 21

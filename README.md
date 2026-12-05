@@ -1,0 +1,59 @@
+# QRFILE
+
+**İnternetsiz, tek QR kod ile dosya paylaşımı.** Wi-Fi, Bluetooth veya herhangi bir ağ
+kullanmadan; dosyanın *tamamı* tek bir QR kodun içine yerleştirilir, diğer cihaz kodu
+okutarak dosyayı eksiksiz geri oluşturur.
+
+## APK indir
+
+En son APK: **Releases** bölümünde `QRFILE.apk`. Her `main` push'unda GitHub Actions
+otomatik derler.
+
+## Nasıl çalışır
+
+1. Dosya seçilir → boyutu analiz edilir (büyük dosyalar RAM'e alınmadan akış halinde ön kontrol edilir).
+2. Kayıpsız sıkıştırma: Deflate (seviye 9) ve BZip2 denenir, en küçüğü seçilir.
+3. Paket = dosya adı + boyut + **SHA-256** + sıkıştırılmış veri.
+4. Paket **Base45** ile QR'ın alfanümerik modunda kodlanır (ham bayt modunun ~%97'si kadar
+   verimli, tüm tarayıcılarda bozulmadan okunur).
+5. En uygun QR sürümü ve hata düzeltme seviyesi seçilir (Sürüm 40'a kadar).
+6. Alıcı kodu okutur → veri çözülür → açılır → SHA-256 doğrulanır → önizleme + kaydetme.
+
+### Renkli QR (3 katman)
+
+Standart QR'a sığmayan dosyalar için, kırmızı/yeşil/mavi kanallarına üç ayrı QR katmanı
+yerleştirilmiş **tek bir renkli QR** üretilir (kapasite 3 katı). Alıcı “Renkli QR – Fotoğraf
+Çek” ile fotoğrafını çeker; uygulama renk kanallarını ayırıp her katmanı ayrı çözer.
+
+## Kapasite (fiziksel sınır)
+
+| Kod | Sıkıştırma sonrası en fazla |
+|---|---|
+| Standart tek QR (Sürüm 40-L) | ~2,79 KB |
+| Renkli tek QR (3 katman) | ~8,38 KB |
+
+QR standardında daha büyük bir sürüm yoktur; bu sınır yazılımla aşılamaz. Metin/kod/JSON
+gibi dosyalar sıkıştırma ile çok daha büyük olabilir; fotoğraf, video, müzik, APK, ZIP gibi
+zaten sıkıştırılmış dosyalar küçülmez. Sığmayan dosyalarda uygulama kullanıcıyı açıkça
+bilgilendirir; dosya asla kesilmez, bozulmaz veya birden fazla koda bölünmez.
+
+## Güvenlik
+
+- SHA-256 bütünlük doğrulaması, bozuk QR verisi reddedilir.
+- Dosya adları temizlenir (dizin geçişi, yasak karakterler).
+- APK/EXE/MSI vb. asla otomatik çalıştırılmaz/kurulmaz; kaydetme/paylaşma için onay istenir.
+
+## Geliştirme
+
+```bash
+flutter create --platforms=android --org com.qrfile --project-name qrfile .
+python3 tool/patch_android.py
+flutter pub get
+dart run flutter_launcher_icons
+flutter test
+flutter build apk --release
+```
+
+Android klasörü CI'da `flutter create` ile üretilir ve `tool/patch_android.py` ile
+(kamera izni, uygulama adı) ayarlanır. `tool/ci-debug.keystore` yalnızca APK'ların aynı
+imzayla güncellenebilmesi için kullanılan bir debug anahtarıdır.

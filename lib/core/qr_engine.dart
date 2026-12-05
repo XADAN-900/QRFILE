@@ -1,0 +1,282 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:image/image.dart' as img;
+import 'package:zxing2/qrcode.dart';
+
+import 'base45.dart';
+import 'payload.dart';
+
+/// Hata düzeltme seçimi.
+enum EccChoice { auto, l, m, q, h }
+
+extension EccChoiceLabel on EccChoice {
+  String get label => switch (this) {
+        EccChoice.auto => 'Otomatik (önerilen)',
+        EccChoice.l => 'L – %7 (en yüksek kapasite)',
+        EccChoice.m => 'M – %15',
+        EccChoice.q => 'Q – %25',
+        EccChoice.h => 'H – %30 (en dayanıklı)',
+      };
+}
+
+enum QrKind { standard, color }
+
+/// QR alfanümerik mod kapasitesi (Sürüm 40, karakter).
+const Map<String, int> kV40AlnumChars = {'L': 4296, 'M': 3391, 'Q': 2420, 'H': 1852};
+
+const String _stdPrefix = 'QFS';
+const String _colorPrefix = 'QFC';
+const String _end = '/';
+
+/// Standart tek QR kodun taşıyabileceği en büyük paket (bayt).
+int get maxStandardPayload =>
+    base45BytesForChars(kV40AlnumChars['L']! - _stdPrefix.length - _end.length);
+
+/// Renkli (3 katmanlı) tek QR kodun taşıyabileceği en büyük paket (bayt).
+int get maxColorPayload {
+  final perLayerChars = kV40AlnumChars['L']! - _colorPrefix.length - 1 - _end.length;
+  return (perLayerChars ~/ 3) * 2 * 3;
+}
+
+class QrMatrixSet {
+  final QrKind kind;
+  final int size;
+
+  /// Her katman size*size; 1 = koyu modül.
+  final List<Uint8List> layers;
+  final int version;
+  final String ecc;
+  final int payloadBytes;
+  const QrMatrixSet({
+    required this.kind,
+    required this.size,
+    required this.layers,
+    required this.version,
+    required this.ecc,
+    required this.payloadBytes,
+  });
+
+  /// (x,y) modülünün rengi: 0xRRGGBB
+  int colorAt(int x, int y) {
+    final i = y * size + x;
+    if (kind == QrKind.standard) return layers[0][i] == 1 ? 0x000000 : 0xFFFFFF;
+    final r = layers[0][i] == 1 ? 0 : 255;
+    final g = layers[1][i] == 1 ? 0 : 255;
+    final b = layers[2][i] == 1 ? 0 : 255;
+    return (r << 16) | (g << 8) | b;
+  }
+}
+
+class BuildQrRequest {
+  final Uint8List payload;
+  final EccChoice ecc;
+  final bool allowColor;
+  final bool forceColor;
+  const BuildQrRequest(this.payload, this.ecc, this.allowColor, this.forceColor);
+}
+
+final _levels = <String, ErrorCorrectionLevel>{
+  'H': ErrorCorrectionLevel.h,
+  'Q': ErrorCorrectionLevel.q,
+  'M': ErrorCorrectionLevel.m,
+  'L': ErrorCorrectionLevel.l,
+};
+
+({int size, Uint8List bits})? _encode(String content, ErrorCorrectionLevel level, String name) {
+  if (content.length > kV40AlnumChars[name]!) return null;
+  try {
+    final qr = Encoder.encode(content, level);
+    final m = qr.matrix!;
+    final n = m.width;
+    final bits = Uint8List(n * n);
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        if (m.get(x, y) == 1) bits[y * n + x] = 1;
+      }
+    }
+    return (size: n, bits: bits);
+  } catch (_) {
+    return null;
+  }
+}
+
+QrMatrixSet? _buildFor(List<String> contents, QrKind kind, EccChoice choice, int payloadBytes) {
+  final names = switch (choice) {
+    EccChoice.auto => ['H', 'Q', 'M', 'L'],
+    EccChoice.l => ['L'],
+    EccChoice.m => ['M'],
+    EccChoice.q => ['Q'],
+    EccChoice.h => ['H'],
+  };
+  final fits = <QrMatrixSet>[];
+  for (final name in names) {
+    final layers = <Uint8List>[];
+    int? size;
+    var ok = true;
+    for (final c in contents) {
+      final e = _encode(c, _levels[name]!, name);
+      if (e == null || (size != null && e.size != size)) {
+        ok = false;
+        break;
+      }
+      size = e.size;
+      layers.add(e.bits);
+    }
+    if (!ok || size == null) continue;
+    fits.add(QrMatrixSet(
+      kind: kind,
+      size: size,
+      layers: layers,
+      version: (size - 17) ~/ 4,
+      ecc: name,
+      payloadBytes: payloadBytes,
+    ));
+  }
+  if (fits.isEmpty) return null;
+  if (choice != EccChoice.auto) return fits.first;
+  // Otomatik: okunabilirlik için sürümü makul tutarken en yüksek hata
+  // düzeltmeyi seç. Veri büyükse kapasite öncelikli (L).
+  final minVersion = fits.map((f) => f.version).reduce(math.min);
+  final limit = minVersion <= 25 ? 25 : minVersion + 2;
+  return fits.firstWhere((f) => f.version <= limit, orElse: () => fits.last);
+}
+
+/// Paketi tek bir QR koda dönüştürür. Sığmazsa [QrFileException] fırlatır.
+QrMatrixSet buildQr(BuildQrRequest r) {
+  final p = r.payload;
+  if (!r.forceColor) {
+    final content = '$_stdPrefix${base45Encode(p)}$_end';
+    final s = _buildFor([content], QrKind.standard, r.ecc, p.length);
+    if (s != null) return s;
+  }
+  if (r.allowColor || r.forceColor) {
+    final pad = (6 - p.length % 6) % 6;
+    final padded = Uint8List(p.length + pad)..setAll(0, p);
+    final b45 = base45Encode(padded);
+    final chunk = b45.length ~/ 3;
+    final contents = [
+      for (var i = 0; i < 3; i++)
+        '$_colorPrefix$i${b45.substring(i * chunk, (i + 1) * chunk)}$_end'
+    ];
+    final c = _buildFor(contents, QrKind.color, r.ecc, p.length);
+    if (c != null) return c;
+  }
+  throw const QrFileException('Veri seçilen ayarlarla tek QR koda sığmıyor.');
+}
+
+/// Taranan metin(ler)den QRFILE paketini yeniden kurar.
+Uint8List assemblePayload(Iterable<String> texts) {
+  final colorParts = <int, String>{};
+  for (final raw in texts) {
+    final t = raw.trim();
+    if (t.length < 4 || !t.endsWith(_end)) continue;
+    if (t.startsWith(_stdPrefix)) {
+      try {
+        return base45Decode(t.substring(_stdPrefix.length, t.length - 1));
+      } on FormatException catch (e) {
+        throw QrFileException(e.message);
+      }
+    }
+    if (t.startsWith(_colorPrefix)) {
+      final idx = int.tryParse(t[_colorPrefix.length]);
+      if (idx != null && idx >= 0 && idx < 3) {
+        colorParts[idx] = t.substring(_colorPrefix.length + 1, t.length - 1);
+      }
+    }
+  }
+  if (colorParts.length == 3) {
+    try {
+      return base45Decode(colorParts[0]! + colorParts[1]! + colorParts[2]!);
+    } on FormatException catch (e) {
+      throw QrFileException(e.message);
+    }
+  }
+  if (colorParts.isNotEmpty) {
+    throw QrFileException(
+        'Renkli QR kodun yalnızca ${colorParts.length}/3 katmanı okunabildi. '
+        'Daha yakından, net ve parlamasız bir fotoğraf çekin.');
+  }
+  throw const QrFileException('Bu bir QRFILE kodu değil.');
+}
+
+bool isColorLayerText(String t) => t.trim().startsWith(_colorPrefix);
+
+/// Bir fotoğraftan/görselden QR içeriklerini okur (standart + renkli katmanlar).
+/// Ağır işlem; arka plan izolatında çalıştırılmalı.
+List<String> decodeQrImage(Uint8List encodedImage) {
+  var image = img.decodeImage(encodedImage);
+  if (image == null) throw const QrFileException('Görsel açılamadı.');
+  image = img.bakeOrientation(image);
+  const maxSide = 2600;
+  if (math.max(image.width, image.height) > maxSide) {
+    image = image.width >= image.height
+        ? img.copyResize(image, width: maxSide, interpolation: img.Interpolation.average)
+        : img.copyResize(image, height: maxSide, interpolation: img.Interpolation.average);
+  }
+  final w = image.width;
+  final h = image.height;
+  final rgba = image.convert(numChannels: 4).getBytes(order: img.ChannelOrder.rgba);
+  final n = w * h;
+  final found = <String>{};
+
+  Int32List gray(int Function(int r, int g, int b) f) {
+    final px = Int32List(n);
+    for (var i = 0, j = 0; i < n; i++, j += 4) {
+      final v = f(rgba[j], rgba[j + 1], rgba[j + 2]);
+      px[i] = 0xFF000000 | (v << 16) | (v << 8) | v;
+    }
+    return px;
+  }
+
+  String? tryDecode(Int32List px) {
+    final source = RGBLuminanceSource(w, h, px);
+    for (var k = 0; k < 2; k++) {
+      try {
+        final binarizer =
+            k == 0 ? HybridBinarizer(source) : GlobalHistogramBinarizer(source);
+        final res = QRCodeReader().decode(BinaryBitmap(binarizer));
+        return res.text;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  final lum = tryDecode(gray((r, g, b) => (r * 299 + g * 587 + b * 114) ~/ 1000));
+  if (lum != null) {
+    found.add(lum);
+    if (lum.startsWith(_stdPrefix)) return found.toList();
+  }
+  final channels = <int Function(int, int, int)>[
+    (r, g, b) => r,
+    (r, g, b) => g,
+    (r, g, b) => b,
+  ];
+  for (final f in channels) {
+    final t = tryDecode(gray(f));
+    if (t != null) found.add(t);
+  }
+  return found.toList();
+}
+
+/// QR kodu PNG olarak çizer (sessiz bölge dahil).
+Uint8List renderQrPng(QrMatrixSet s, {int scale = 10}) {
+  const quiet = 4;
+  final dim = (s.size + quiet * 2) * scale;
+  final image = img.Image(width: dim, height: dim);
+  img.fill(image, color: img.ColorRgb8(255, 255, 255));
+  for (var y = 0; y < s.size; y++) {
+    for (var x = 0; x < s.size; x++) {
+      final c = s.colorAt(x, y);
+      if (c == 0xFFFFFF) continue;
+      final r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+      final ox = (x + quiet) * scale, oy = (y + quiet) * scale;
+      for (var dy = 0; dy < scale; dy++) {
+        for (var dx = 0; dx < scale; dx++) {
+          image.setPixelRgb(ox + dx, oy + dy, r, g, b);
+        }
+      }
+    }
+  }
+  return img.encodePng(image);
+}
