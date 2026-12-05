@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../core/payload.dart';
 import '../core/qr_engine.dart';
@@ -131,9 +133,27 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _safeStart();
         return;
       }
-      setState(() => _busyText = 'Görsel çözümleniyor (renk katmanları ayrıştırılıyor)…');
+      setState(() => _busyText = 'Görsel çözümleniyor…');
       final bytes = await x.readAsBytes();
-      final texts = await compute(decodeQrImage, bytes);
+      final found = <String>{...await _mlkit(x.path)};
+      if (!hasCompleteSet(found)) {
+        if (mounted) setState(() => _busyText = 'Renk katmanları ayrıştırılıyor…');
+        final pngs = await compute(splitChannelPngs, bytes);
+        final dir = await getTemporaryDirectory();
+        for (var i = 0; i < pngs.length && !hasCompleteSet(found); i++) {
+          final f = File('${dir.path}/qrfile_katman_$i.png');
+          await f.writeAsBytes(pngs[i], flush: true);
+          found.addAll(await _mlkit(f.path));
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+      }
+      if (!hasCompleteSet(found)) {
+        if (mounted) setState(() => _busyText = 'Ayrıntılı çözümleme yapılıyor…');
+        found.addAll(await compute(decodeQrImage, bytes));
+      }
+      final texts = found.toList();
       if (texts.isEmpty) {
         throw const QrFileException(
             'Görselde okunabilir QR kod bulunamadı. QR kodu kadraja tam alın, '
@@ -148,6 +168,18 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       });
       showError(context, e is QrFileException ? e.message : 'Hata: $e');
       _safeStart();
+    }
+  }
+
+  Future<List<String>> _mlkit(String path) async {
+    try {
+      final cap = await _c.analyzeImage(path);
+      return [
+        for (final b in cap?.barcodes ?? const <Barcode>[])
+          if (b.rawValue != null) b.rawValue!
+      ];
+    } catch (_) {
+      return const [];
     }
   }
 

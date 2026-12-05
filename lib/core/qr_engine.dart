@@ -202,9 +202,7 @@ Uint8List assemblePayload(Iterable<String> texts) {
 
 bool isColorLayerText(String t) => t.trim().startsWith(_colorPrefix);
 
-/// Bir fotoğraftan/görselden QR içeriklerini okur (standart + renkli katmanlar).
-/// Ağır işlem; arka plan izolatında çalıştırılmalı.
-List<String> decodeQrImage(Uint8List encodedImage) {
+img.Image _loadImage(Uint8List encodedImage) {
   var image = img.decodeImage(encodedImage);
   if (image == null) throw const QrFileException('Görsel açılamadı.');
   image = img.bakeOrientation(image);
@@ -214,47 +212,96 @@ List<String> decodeQrImage(Uint8List encodedImage) {
         ? img.copyResize(image, width: maxSide, interpolation: img.Interpolation.average)
         : img.copyResize(image, height: maxSide, interpolation: img.Interpolation.average);
   }
-  final w = image.width;
-  final h = image.height;
-  final rgba = image.convert(numChannels: 4).getBytes(order: img.ChannelOrder.rgba);
-  final n = w * h;
-  final found = <String>{};
+  return image;
+}
 
-  Int32List gray(int Function(int r, int g, int b) f) {
-    final px = Int32List(n);
-    for (var i = 0, j = 0; i < n; i++, j += 4) {
-      final v = f(rgba[j], rgba[j + 1], rgba[j + 2]);
-      px[i] = 0xFF000000 | (v << 16) | (v << 8) | v;
-    }
-    return px;
+Uint8List _channel(Uint8List rgba, int n, int c) {
+  final out = Uint8List(n);
+  for (var i = 0, j = c; i < n; i++, j += 4) {
+    out[i] = rgba[j];
   }
+  return out;
+}
 
-  String? tryDecode(Int32List px) {
+/// Renkli QR için görseli kırmızı/yeşil/mavi kanal görüntülerine ayırır
+/// (her biri gri tonlamalı PNG). ML Kit ile ayrı ayrı okunmak üzere.
+List<Uint8List> splitChannelPngs(Uint8List encodedImage) {
+  final image = _loadImage(encodedImage);
+  final w = image.width, h = image.height, n = w * h;
+  final rgba = image.convert(numChannels: 4).getBytes(order: img.ChannelOrder.rgba);
+  return [
+    for (var c = 0; c < 3; c++)
+      img.encodePng(
+          img.Image.fromBytes(
+              width: w, height: h, bytes: _channel(rgba, n, c).buffer, numChannels: 1),
+          level: 1)
+  ];
+}
+
+/// Bir fotoğraftan/görselden QR içeriklerini okur (standart + renkli katmanlar).
+/// Saf Dart (zxing2) çözücü; birden çok ölçek ve eşikleme yöntemi dener.
+/// Ağır işlem; arka plan izolatında çalıştırılmalı.
+List<String> decodeQrImage(Uint8List encodedImage) {
+  final base = _loadImage(encodedImage);
+  final found = <String>{};
+  final channelDone = [false, false, false];
+  var lumDone = false;
+
+  bool complete() =>
+      found.any((t) => t.startsWith(_stdPrefix)) ||
+      {for (final t in found) if (t.startsWith(_colorPrefix)) t.substring(0, 4)}.length == 3;
+
+  String? tryDecode(Int32List px, int w, int h) {
     final source = RGBLuminanceSource(w, h, px);
     for (var k = 0; k < 2; k++) {
       try {
         final binarizer =
             k == 0 ? HybridBinarizer(source) : GlobalHistogramBinarizer(source);
-        final res = QRCodeReader().decode(BinaryBitmap(binarizer));
-        return res.text;
+        return QRCodeReader().decode(BinaryBitmap(binarizer)).text;
       } catch (_) {}
     }
     return null;
   }
 
-  final lum = tryDecode(gray((r, g, b) => (r * 299 + g * 587 + b * 114) ~/ 1000));
-  if (lum != null) {
-    found.add(lum);
-    if (lum.startsWith(_stdPrefix)) return found.toList();
-  }
-  final channels = <int Function(int, int, int)>[
-    (r, g, b) => r,
-    (r, g, b) => g,
-    (r, g, b) => b,
-  ];
-  for (final f in channels) {
-    final t = tryDecode(gray(f));
-    if (t != null) found.add(t);
+  for (final scale in const [1.0, 0.75, 0.6, 0.5, 0.85, 0.4]) {
+    final image = scale == 1.0
+        ? base
+        : img.copyResize(base,
+            width: (base.width * scale).round(), interpolation: img.Interpolation.average);
+    if (math.min(image.width, image.height) < 200) continue;
+    final w = image.width, h = image.height, n = w * h;
+    final rgba = image.convert(numChannels: 4).getBytes(order: img.ChannelOrder.rgba);
+    Int32List gray(int Function(int i) f) {
+      final px = Int32List(n);
+      for (var i = 0; i < n; i++) {
+        final v = f(i * 4);
+        px[i] = 0xFF000000 | (v << 16) | (v << 8) | v;
+      }
+      return px;
+    }
+
+    if (!lumDone) {
+      final t = tryDecode(
+          gray((j) => (rgba[j] * 299 + rgba[j + 1] * 587 + rgba[j + 2] * 114) ~/ 1000), w, h);
+      if (t != null) {
+        found.add(t);
+        lumDone = true;
+        if (complete()) return found.toList();
+      }
+    }
+    for (var c = 0; c < 3; c++) {
+      if (channelDone[c]) continue;
+      final t = tryDecode(gray((j) => rgba[j + c]), w, h);
+      if (t != null) {
+        found.add(t);
+        channelDone[c] = true;
+        if (complete()) return found.toList();
+      }
+    }
+    if (found.isNotEmpty && !found.any((t) => t.startsWith(_colorPrefix))) {
+      // Renkli değil ve bir şey bulundu (ör. QRFILE olmayan kod): devam etmeye gerek yok.
+      return found.toList();
+    }
   }
   return found.toList();
 }
@@ -279,4 +326,15 @@ Uint8List renderQrPng(QrMatrixSet s, {int scale = 10}) {
     }
   }
   return img.encodePng(image);
+}
+
+/// Okunan metinler bir dosyayı kurmaya yetiyor mu? (standart kod ya da 3 renk katmanı)
+bool hasCompleteSet(Iterable<String> texts) {
+  final layers = <String>{};
+  for (final raw in texts) {
+    final t = raw.trim();
+    if (t.startsWith(_stdPrefix)) return true;
+    if (t.startsWith(_colorPrefix) && t.length > 4) layers.add(t.substring(0, 4));
+  }
+  return layers.length == 3;
 }

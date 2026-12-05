@@ -55,15 +55,25 @@ void main() {
     expect(d.data, raw);
   });
 
-  test('Renkli QR: kodla -> PNG -> katmanları ayır -> dosya', () {
-    final raw = _random(7000, 9);
-    final p = buildPayload('buyuk.bin', raw);
-    final qr = buildQr(BuildQrRequest(p.bytes, EccChoice.auto, true, false));
-    expect(qr.kind, QrKind.color);
-    final texts = decodeQrImage(renderQrPng(qr, scale: 4));
-    final d = parsePayload(assemblePayload(texts));
-    expect(d.data, raw);
-  });
+  for (final seed in [9, 21, 33]) {
+    test('Renkli QR ($seed): kodla -> PNG -> katmanları ayır -> dosya', () {
+      final raw = _random(6000 + seed * 40, seed);
+      final p = buildPayload('buyuk.bin', raw);
+      final qr = buildQr(BuildQrRequest(p.bytes, EccChoice.auto, true, false));
+      expect(qr.kind, QrKind.color);
+      for (final scale in [3, 4, 5]) {
+        final png = renderQrPng(qr, scale: scale);
+        final d = parsePayload(assemblePayload(decodeQrImage(png)));
+        expect(d.data, raw);
+        // ML Kit yolunun kullandığı kanal ayrıştırması
+        final texts = <String>{};
+        for (final ch in splitChannelPngs(png)) {
+          texts.addAll(decodeQrImage(ch));
+        }
+        expect(hasCompleteSet(texts), isTrue);
+      }
+    });
+  }
 
   test('Sığmayan dosya için açık hata', () {
     final raw = _random(20000, 3);

@@ -36,18 +36,8 @@ jobs:
       - name: Uygulama ikonu
         run: dart run flutter_launcher_icons
 
-      - name: Debug renkli QR
-        continue-on-error: true
-        run: flutter test test/debug_color_test.dart
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: debug-qr
-          path: debug_qr/
-
       - name: Testler (QR kodla -> çiz -> oku -> doğrula)
-        run: flutter test test/widget_test.dart
+        run: flutter test
 
       - name: APK derle
         run: |
