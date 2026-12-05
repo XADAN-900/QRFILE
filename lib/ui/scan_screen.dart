@@ -11,6 +11,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/file_types.dart';
 import '../core/fountain.dart';
+import '../core/mosaic.dart';
 
 import '../core/payload.dart';
 import '../core/qr_engine.dart';
@@ -34,6 +35,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   String? _busyText;
   DateTime _lastHint = DateTime.fromMillisecondsSinceEpoch(0);
   FountainDecoder? _dec;
+  MosaicCollector? _mos;
   DateTime _lastUi = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
@@ -85,6 +87,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _onFrame(raw);
         continue;
       }
+      if (isMosaicTile(raw)) {
+        if (_addMosaic(raw)) return;
+        continue;
+      }
       if (isColorLayerText(raw)) {
         _hint('Bu renkli bir QRFILE kodu. Aşağıdan "Renkli QR – Fotoğraf Çek" seçin.');
         continue;
@@ -95,6 +101,27 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       }
       _hint('Bu QR kod bir QRFILE kodu değil.');
     }
+  }
+
+  /// Mozaik parçası ekler; dosya tamamlanıp işleme alındıysa true.
+  bool _addMosaic(String raw) {
+    MosaicTile t;
+    try {
+      t = parseMosaicTile(raw);
+    } catch (_) {
+      return false;
+    }
+    final m = _mos;
+    if (m == null || !m.matches(t)) {
+      _mos = MosaicCollector(t.sessionId, t.total, t.length);
+    }
+    if (!_mos!.add(t)) return false;
+    if (_mos!.done) {
+      _processPayload(_mos!.result());
+      return true;
+    }
+    if (mounted) setState(() {});
+    return false;
   }
 
   void _onFrame(String raw) {
@@ -141,6 +168,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       _handling = false;
       _busyText = null;
       _dec = null;
+      _mos = null;
     });
     await showDialog<void>(
       context: context,
@@ -208,6 +236,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         found.addAll(await compute(decodeQrImage, bytes));
       }
       final texts = found.toList();
+      for (final t in texts.where(isMosaicTile)) {
+        if (_addMosaic(t)) return;
+      }
+      if (texts.isNotEmpty && texts.every(isMosaicTile)) {
+        throw QrFileException(
+            'Mozaikteki ${_mos?.total ?? '?'} QR\'dan ${_mos?.count ?? 0} tanesi okunabildi. '
+            'Canlı taramada kamerayı görselin üzerinde gezdirerek eksikleri tamamlayabilirsiniz.');
+      }
       if (texts.isEmpty) {
         throw const QrFileException(
             'Görselde okunabilir QR kod bulunamadı. QR kodu kadraja tam alın, '
@@ -326,6 +362,40 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
               ],
             ),
           ),
+          if (_mos != null && _dec == null && _busyText == null)
+            Positioned(
+              left: 16,
+              right: 16,
+              top: 12,
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'QR Mozaik okunuyor • ${_mos!.count}/${_mos!.total} QR',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: _mos!.count / _mos!.total,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Görselin tamamını kadraja alın; eksik kalanlar için kamerayı yavaşça gezdirin.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (_dec != null && _busyText == null)
             Positioned(
               left: 16,

@@ -22,8 +22,8 @@ for name in ("settings.gradle", "settings.gradle.kts"):
         continue
     t = f.read_text(encoding="utf-8")
     t2 = re.sub(
-        r'(org\.jetbrains\.kotlin\.android["\']\)?\s+version\s+["\'])(1\.[0-8]\.\d+)',
-        r"\g<1>1.9.24",
+        r'(org\.jetbrains\.kotlin\.android["\']\)?\s+version\s+["\'])([\d.]+)',
+        r"\g<1>2.1.21",
         t,
     )
     f.write_text(t2, encoding="utf-8")

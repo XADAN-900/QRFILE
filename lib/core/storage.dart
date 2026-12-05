@@ -11,14 +11,14 @@ class AppSettings {
   EccChoice ecc;
   bool allowColor;
   bool compress;
-  AppSettings({this.ecc = EccChoice.auto, this.allowColor = true, this.compress = true});
+  AppSettings({this.ecc = EccChoice.auto, this.allowColor = false, this.compress = true});
 
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
     final eccIndex = p.getInt('ecc') ?? 0;
     return AppSettings(
       ecc: EccChoice.values[eccIndex.clamp(0, EccChoice.values.length - 1)],
-      allowColor: p.getBool('allowColor') ?? true,
+      allowColor: p.getBool('allowColor') ?? false,
       compress: p.getBool('compress') ?? true,
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -9,11 +10,13 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/file_types.dart';
 import '../core/fountain.dart';
+import '../core/mosaic.dart';
 import '../core/payload.dart';
 import '../core/qr_engine.dart';
 import '../core/storage.dart';
 import 'qr_view.dart';
 import 'stream_screen.dart';
+import 'mosaic_screen.dart';
 import 'widgets.dart';
 
 /// Ön kontrolde akış sıkıştırmasının durdurulacağı eşik. Deflate ile bundan
@@ -36,7 +39,9 @@ class _AnalyzeResult {
   final String? error;
   final int? compressedSize; // bilinmiyorsa null (ön kontrolde durduruldu)
   final bool animated; // tek sabit QR'a sığmadı → akış QR
+  final MosaicSet? mosaic; // tek görselde çok QR
   const _AnalyzeResult({
+    this.mosaic,
     required this.originalSize,
     this.payload,
     this.qr,
@@ -71,13 +76,21 @@ _AnalyzeResult _analyze(_AnalyzeArgs a) {
   }
   final raw = File(a.path).readAsBytesSync();
   final payload = buildPayload(a.name, raw, compress: a.compress);
-  if (fitsSingle) {
+  if (fitsSingle || payload.bytes.length <= maxMosaicPayload) {
     try {
       final qr = buildQr(BuildQrRequest(payload.bytes, a.ecc, a.allowColor, false));
       return _AnalyzeResult(
           originalSize: size, payload: payload, qr: qr, compressedSize: payload.compressedSize);
     } on QrFileException {
-      // Tek sabit QR'a sığmadı → akış QR.
+      // Tek sabit QR'a sığmadı → mozaik denenecek.
+    }
+    if (payload.bytes.length <= maxMosaicPayload) {
+      final m = buildMosaic(payload.bytes, math.Random.secure().nextInt(1 << 32));
+      return _AnalyzeResult(
+          originalSize: size,
+          payload: payload,
+          mosaic: m,
+          compressedSize: payload.compressedSize);
     }
   }
   return _AnalyzeResult(
@@ -88,7 +101,8 @@ _AnalyzeResult _analyze(_AnalyzeArgs a) {
   );
 }
 
-Uint8List _renderPng(QrMatrixSet qr) => renderQrPng(qr, scale: 10);
+Uint8List _renderPng(_AnalyzeResult r) =>
+    r.mosaic != null ? renderMosaicPng(r.mosaic!) : renderQrPng(r.qr!, scale: 10);
 
 class SendScreen extends StatefulWidget {
   const SendScreen({super.key});
@@ -155,7 +169,7 @@ class _SendScreenState extends State<SendScreen> {
         _result = r;
         _busy = false;
       });
-      if ((r.qr != null || r.animated) && r.payload != null) {
+      if ((r.qr != null || r.animated || r.mosaic != null) && r.payload != null) {
         await HistoryStore.add(HistoryEntry(
           id: newId(),
           sent: true,
@@ -164,7 +178,11 @@ class _SendScreenState extends State<SendScreen> {
           payloadSize: r.payload!.bytes.length,
           sha256: r.payload!.sha256Hex,
           date: DateTime.now(),
-          kind: r.animated ? 'animated' : r.qr!.kind.name,
+          kind: r.animated
+              ? 'animated'
+              : r.mosaic != null
+                  ? 'mosaic'
+                  : r.qr!.kind.name,
         ));
       }
     } catch (e) {
@@ -175,7 +193,7 @@ class _SendScreenState extends State<SendScreen> {
   }
 
   Future<File> _qrPngFile() async {
-    final png = await compute(_renderPng, _result!.qr!);
+    final png = await compute(_renderPng, _result!);
     final dir = await getTemporaryDirectory();
     final base = _name!.replaceAll(RegExp(r'[^\w\-.]'), '_');
     final f = File('${dir.path}/QRFILE_$base.png');
@@ -261,6 +279,78 @@ class _SendScreenState extends State<SendScreen> {
                 ),
               ),
             ),
+          if (r != null && r.mosaic != null && r.payload != null) ...[
+            Card(
+              color: cs.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  'Dosya tek QR\'a sığmadığı için parçalara bölündü ve '
+                  '${r.mosaic!.tiles.length} küçük QR TEK BİR GÖRSELDE birleştirildi (QR Mozaik). '
+                  'Alıcı "QR Kod Tara" ile görselin tamamını kadraja alsın; uygulama tüm '
+                  'QR\'ları bulup dosyayı kendisi birleştirir.',
+                  style: TextStyle(color: cs.onSecondaryContainer),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) =>
+                        MosaicScreen(mosaic: r.mosaic!, title: r.payload!.fileName)),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: cs.outlineVariant),
+                ),
+                child: MosaicView(mosaic: r.mosaic!),
+              ),
+            ),
+            const SizedBox(height: 12),
+            InfoTable(rows: [
+              ('Orijinal boyut', formatBytes(r.originalSize)),
+              ('Aktarılacak veri', formatBytes(r.payload!.bytes.length)),
+              ('Sıkıştırma', r.payload!.method.label),
+              ('Mozaik', '${r.mosaic!.tiles.length} QR (${r.mosaic!.cols}×${r.mosaic!.rows}), sürüm ${r.mosaic!.tiles.first.version}'),
+              ('SHA-256', r.payload!.sha256Hex),
+            ]),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) =>
+                        MosaicScreen(mosaic: r.mosaic!, title: r.payload!.fileName)),
+              ),
+              icon: const Icon(Icons.fullscreen_rounded),
+              label: const Text('Tam Ekran Mozaik'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _saveQr,
+                    icon: const Icon(Icons.download_rounded),
+                    label: const Text('Görseli Kaydet'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _shareQr,
+                    icon: const Icon(Icons.share_rounded),
+                    label: const Text('Paylaş'),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (r != null && r.animated && r.payload != null) ...[
             Card(
               color: cs.primaryContainer,

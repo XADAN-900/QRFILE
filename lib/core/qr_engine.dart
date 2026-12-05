@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
 
 import 'base45.dart';
+import 'mosaic.dart';
 import 'payload.dart';
 
 /// Hata düzeltme seçimi.
@@ -331,12 +332,21 @@ Uint8List renderQrPng(QrMatrixSet s, {int scale = 10}) {
 /// Okunan metinler bir dosyayı kurmaya yetiyor mu? (standart kod ya da 3 renk katmanı)
 bool hasCompleteSet(Iterable<String> texts) {
   final layers = <String>{};
+  final mosaic = <String>{};
+  int? mosaicTotal;
   for (final raw in texts) {
     final t = raw.trim();
     if (t.startsWith(_stdPrefix)) return true;
     if (t.startsWith(_colorPrefix) && t.length > 4) layers.add(t.substring(0, 4));
+    if (t.startsWith('QFM')) {
+      try {
+        final tile = parseMosaicTile(t);
+        mosaicTotal = tile.total;
+        mosaic.add('${tile.sessionId}:${tile.index}');
+      } catch (_) {}
+    }
   }
-  return layers.length == 3;
+  return layers.length == 3 || (mosaicTotal != null && mosaic.length >= mosaicTotal);
 }
 
 /// Akış QR karesini tek bir standart QR matrisine dönüştürür.

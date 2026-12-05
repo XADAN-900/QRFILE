@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qrfile/core/base45.dart';
 import 'package:qrfile/core/fountain.dart';
+import 'package:qrfile/core/mosaic.dart';
 import 'package:qrfile/core/payload.dart';
 import 'package:qrfile/core/qr_engine.dart';
 
@@ -126,5 +127,30 @@ void main() {
       final read = decodeQrImage(renderQrPng(qr, scale: 4));
       expect(read, contains(text));
     }
+  });
+
+  test('QR Mozaik: parçala -> tek görsel -> her QR oku -> birleştir', () {
+    final raw = _random(9000, 11);
+    final p = buildPayload('belge.pdf', raw);
+    expect(p.bytes.length <= maxMosaicPayload, isTrue);
+    final m = buildMosaic(p.bytes, 987654);
+    // ignore: avoid_print
+    print('mozaik: ${m.tiles.length} QR, ${m.cols}x${m.rows}, sürüm ${m.tiles.first.version}');
+    expect(m.tiles.map((t) => t.size).toSet().length, 1);
+    final png = renderMosaicPng(m, scale: 3);
+    expect(png.length, greaterThan(1000));
+    final texts = <String>[];
+    MosaicCollector? col;
+    for (final tile in m.tiles.reversed) {
+      final read = decodeQrImage(renderQrPng(tile, scale: 4));
+      expect(read.length, 1);
+      texts.add(read.first);
+      final t = parseMosaicTile(read.first);
+      col ??= MosaicCollector(t.sessionId, t.total, t.length);
+      col.add(t);
+    }
+    expect(hasCompleteSet(texts), isTrue);
+    expect(col!.done, isTrue);
+    expect(parsePayload(col.result()).data, raw);
   });
 }
