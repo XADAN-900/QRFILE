@@ -8,8 +8,9 @@ import 'ui/send_screen.dart';
 import 'ui/settings_screen.dart';
 import 'l10n.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadTranslations();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(QrFileApp());
 }
@@ -47,7 +48,13 @@ class QrFileApp extends StatelessWidget {
       title: 'QRFILE',
       debugShowCheckedModeBanner: false,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('tr'), Locale('en')],
+      // Flutter'ın kendi bileşenleri için desteklediği tüm diller; uygulama
+      // metinleri ise L() ile cihaz diline otomatik çevrilir.
+      supportedLocales: [
+        const Locale('en'),
+        for (final c in kMaterialSupportedLanguages)
+          if (c != 'en') Locale(c),
+      ],
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
       home: HomeScreen(),
@@ -97,10 +104,10 @@ class HomeScreen extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.5)),
                         SizedBox(height: 4),
-                        Text(tr('İnternetsiz QR ile dosya paylaşımı', 'Offline file sharing with QR'),
+                        Text(L('Offline file sharing with QR'),
                             style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                         SizedBox(height: 2),
-                        Text(tr('Her dosya türü • Tamamen çevrimdışı', 'Any file type • Fully offline'),
+                        Text(L('Any file type • Fully offline'),
                             style: TextStyle(color: Colors.white70, fontSize: 12)),
                       ],
                     ),
@@ -114,8 +121,8 @@ class HomeScreen extends StatelessWidget {
                 Expanded(
                   child: _BigAction(
                     icon: Icons.upload_rounded,
-                    title: tr('Gönder', 'Send'),
-                    subtitle: tr('Dosya seç,\nQR oluştur', 'Choose a file,\ncreate a QR'),
+                    title: L('Send'),
+                    subtitle: L('Choose a file,\ncreate a QR'),
                     color: kBrand,
                     onTap: () => _go(context, SendScreen()),
                   ),
@@ -124,8 +131,8 @@ class HomeScreen extends StatelessWidget {
                 Expanded(
                   child: _BigAction(
                     icon: Icons.qr_code_scanner_rounded,
-                    title: tr('Al', 'Receive'),
-                    subtitle: tr('QR\'ı tara,\ndosyayı al', 'Scan the QR,\nget the file'),
+                    title: L('Receive'),
+                    subtitle: L('Scan the QR,\nget the file'),
                     color: Color(0xFF0891B2),
                     onTap: () => _go(context, ScanScreen()),
                   ),
@@ -139,21 +146,18 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tr('Nasıl kullanılır?', 'How to use'),
+                    Text(L('How to use'),
                         style: Theme.of(context)
                             .textTheme
                             .titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700)),
                     SizedBox(height: 12),
-                    _Step(n: 1, text: tr('Gönderen telefonda "Gönder"e dokunun ve dosyayı seçin. '
-                        'Birden fazla dosya da seçebilirsiniz.', 'On the sending phone, tap "Send" and choose the file. You can choose several files too.')),
-                    _Step(n: 2, text: tr('Ekranda çıkan QR kodu alıcıya gösterin.', 'Show the QR code on screen to the receiver.')),
-                    _Step(n: 3, text: tr('Alıcı telefonda "Al"a dokunup kamerayı QR koda tutun. '
-                        'Dosya kendiliğinden gelir ve doğrulanır.', 'On the receiving phone, tap "Receive" and point the camera at the QR code. The file arrives and is verified automatically.')),
+                    _Step(n: 1, text: L('On the sending phone, tap "Send" and choose the file. You can choose several files too.')),
+                    _Step(n: 2, text: L('Show the QR code on screen to the receiver.')),
+                    _Step(n: 3, text: L('On the receiving phone, tap "Receive" and point the camera at the QR code. The file arrives and is verified automatically.')),
                     SizedBox(height: 4),
                     Text(
-                      tr('Küçük dosyalar tek QR ile, büyük dosyalar hareketli QR ile gider. '
-                      'İnternet, Wi-Fi veya mobil veri gerekmez.', 'Small files go as a single QR, large files as an animated QR. No internet, Wi-Fi or mobile data needed.'),
+                      L('Small files go as a single QR, large files as an animated QR. No internet, Wi-Fi or mobile data needed.'),
                       style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                     ),
                     SizedBox(height: 8),
@@ -168,16 +172,16 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: Icon(Icons.history_rounded),
-                    title: Text(tr('Aktarım Geçmişi', 'Transfer History')),
-                    subtitle: Text(tr('Gönderilen ve alınan dosyalar', 'Sent and received files')),
+                    title: Text(L('Transfer History')),
+                    subtitle: Text(L('Sent and received files')),
                     trailing: Icon(Icons.chevron_right_rounded),
                     onTap: () => _go(context, HistoryScreen()),
                   ),
                   Divider(height: 1),
                   ListTile(
                     leading: Icon(Icons.settings_rounded),
-                    title: Text(tr('Ayarlar', 'Settings')),
-                    subtitle: Text(tr('QR ve sıkıştırma ayarları', 'QR and compression settings')),
+                    title: Text(L('Settings')),
+                    subtitle: Text(L('QR and compression settings')),
                     trailing: Icon(Icons.chevron_right_rounded),
                     onTap: () => _go(context, SettingsScreen()),
                   ),

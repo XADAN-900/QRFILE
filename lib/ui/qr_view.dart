@@ -116,7 +116,7 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
               child: IconButton.filledTonal(
                 onPressed: () => Navigator.pop(context),
                 icon: Icon(Icons.close_rounded),
-                tooltip: tr('Kapat', 'Close'),
+                tooltip: L('Close'),
               ),
             ),
             Positioned(
@@ -139,8 +139,8 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
                       ),
                       Text(
                         widget.qr.kind == QrKind.color
-                            ? tr('Renkli QR • Alıcı "Fotoğrafla Oku" ile taramalı', 'Color QR • The receiver must use "Read from Photo"')
-                            : tr('Ekran parlaklığını artırın ve telefonu sabit tutun', 'Turn up the brightness and hold the phone steady'),
+                            ? L('Color QR • The receiver must use "Read from Photo"')
+                            : L('Turn up the brightness and hold the phone steady'),
                         style: TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                       Row(
@@ -162,7 +162,7 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
                             }),
                             icon: Icon(Icons.center_focus_strong_rounded,
                                 color: Colors.white),
-                            tooltip: tr('Sığdır', 'Fit'),
+                            tooltip: L('Fit'),
                           ),
                         ],
                       ),

@@ -150,19 +150,19 @@ bool isAnimatedFrame(String t) => t.trim().startsWith(animatedPrefix);
 FountainFrame parseFrame(String raw) {
   final t = raw.trim();
   if (!t.startsWith(animatedPrefix) || !t.endsWith('/')) {
-    throw const QrFileException('Geçersiz akış karesi.', 'Invalid stream frame.');
+    throw const QrFileException('Invalid stream frame.');
   }
   final Uint8List bytes;
   try {
     bytes = base45Decode(t.substring(animatedPrefix.length, t.length - 1));
   } on FormatException catch (e) {
-    throw const QrFileException('Geçersiz QR verisi.', 'Invalid QR data.');
+    throw const QrFileException('Invalid QR data.');
   }
-  if (bytes.length < _headerLen + 1) throw const QrFileException('Akış karesi eksik.', 'Stream frame incomplete.');
+  if (bytes.length < _headerLen + 1) throw const QrFileException('Stream frame incomplete.');
   final bd = ByteData.sublistView(bytes);
   final blockSize = bd.getUint16(8);
   if (bytes.length != _headerLen + blockSize) {
-    throw const QrFileException('Akış karesi bozuk.', 'Stream frame corrupted.');
+    throw const QrFileException('Stream frame corrupted.');
   }
   return FountainFrame(
     bd.getUint32(0),
@@ -194,7 +194,7 @@ class FountainDecoder {
 
   FountainDecoder(this.sessionId, this.length, this.blockSize) {
     if (length > maxAnimatedFileSize + 1024 * 1024) {
-      throw const QrFileException('Akış verisi güvenli boyut sınırının üzerinde.', 'Stream data exceeds the safe size limit.');
+      throw const QrFileException('Stream data exceeds the safe size limit.');
     }
   }
 
@@ -285,9 +285,9 @@ extension StreamSpeedInfo on StreamSpeed {
         StreamSpeed.fast => 10,
       };
   String get label => switch (this) {
-        StreamSpeed.safe => tr('Güvenli', 'Safe'),
-        StreamSpeed.normal => tr('Normal', 'Normal'),
-        StreamSpeed.fast => tr('Hızlı', 'Fast'),
+        StreamSpeed.safe => L('Safe'),
+        StreamSpeed.normal => L('Normal'),
+        StreamSpeed.fast => L('Fast'),
       };
 
   /// Kaçırılan kareler ve fountain fazlalığı hesaba katılmış tahmini hız (bayt/sn).
@@ -303,7 +303,7 @@ StreamSpeed autoSpeedFor(int payloadBytes) {
 }
 
 String formatDuration(Duration d) {
-  final s = tr('sn', 's'), m = tr('dk', 'min'), h = tr('sa', 'h');
+  final s = L('s'), m = L('min'), h = L('h');
   if (d.inSeconds < 60) return '${d.inSeconds} $s';
   if (d.inMinutes < 60) return '${d.inMinutes} $m ${d.inSeconds % 60} $s';
   return '${d.inHours} $h ${d.inMinutes % 60} $m';

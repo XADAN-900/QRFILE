@@ -33,7 +33,7 @@ bool isMosaicTile(String t) => t.trim().startsWith(mosaicPrefix);
 MosaicSet buildMosaic(Uint8List payload, int sessionId) {
   final n = math.max(2, (payload.length + mosaicChunk - 1) ~/ mosaicChunk);
   if (n > mosaicMaxTiles) {
-    throw const QrFileException('Mozaik kapasitesi aşıldı.', 'Mosaic capacity exceeded.');
+    throw const QrFileException('Mosaic capacity exceeded.');
   }
   // Tüm parçalar eşit boyda → tüm QR'lar aynı sürümde, düzgün ızgara.
   final chunk = (payload.length + n - 1) ~/ n;
@@ -62,18 +62,18 @@ class MosaicTile {
 MosaicTile parseMosaicTile(String raw) {
   final t = raw.trim();
   if (!t.startsWith(mosaicPrefix) || !t.endsWith('/')) {
-    throw const QrFileException('Geçersiz mozaik parçası.', 'Invalid mosaic tile.');
+    throw const QrFileException('Invalid mosaic tile.');
   }
   final Uint8List b;
   try {
     b = base45Decode(t.substring(mosaicPrefix.length, t.length - 1));
   } on FormatException catch (e) {
-    throw const QrFileException('Geçersiz QR verisi.', 'Invalid QR data.');
+    throw const QrFileException('Invalid QR data.');
   }
-  if (b.length <= _hdr) throw const QrFileException('Mozaik parçası eksik.', 'Mosaic tile incomplete.');
+  if (b.length <= _hdr) throw const QrFileException('Mosaic tile incomplete.');
   final bd = ByteData.sublistView(b);
   final total = b[4], index = b[5];
-  if (total == 0 || index >= total) throw const QrFileException('Mozaik parçası bozuk.', 'Mosaic tile corrupted.');
+  if (total == 0 || index >= total) throw const QrFileException('Mosaic tile corrupted.');
   return MosaicTile(bd.getUint32(0), total, index, bd.getUint32(6), Uint8List.sublistView(b, _hdr));
 }
 
@@ -99,7 +99,7 @@ class MosaicCollector {
       out.add(_parts[i]!);
     }
     final all = out.toBytes();
-    if (all.length < length) throw const QrFileException('Mozaik verisi eksik.', 'Mosaic data incomplete.');
+    if (all.length < length) throw const QrFileException('Mosaic data incomplete.');
     return Uint8List.sublistView(all, 0, length);
   }
 }

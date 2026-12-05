@@ -56,6 +56,16 @@ gibi dosyalar sıkıştırma ile çok daha büyük olabilir; fotoğraf, video, m
 zaten sıkıştırılmış dosyalar küçülmez. Sığmayan dosyalarda uygulama kullanıcıyı açıkça
 bilgilendirir; dosya asla kesilmez, bozulmaz veya birden fazla koda bölünmez.
 
+## Diller (otomatik)
+
+Uygulama, telefonun dili neyse o dilde açılır; kullanıcı hiçbir şey seçmez.
+Arayüz metinleri derleme sırasında `tool/translate_all.py` ile **Google Translate'in
+desteklediği tüm dillere otomatik** çevrilir (deep-translator, API anahtarı gerekmez) ve
+`assets/l10n/<dil>.json` olarak uygulamaya gömülür. Koda yeni bir `L('...')` metni
+eklendiğinde bir sonraki derlemede kendiliğinden tüm dillere çevrilir. Uygulama
+çalışırken internet kullanılmaz. Elle düzeltilmiş çeviriler `tool/l10n/manual/` içindedir
+ve otomatik çevirinin önüne geçer.
+
 ## Güvenlik
 
 - SHA-256 bütünlük doğrulaması, bozuk QR verisi reddedilir.

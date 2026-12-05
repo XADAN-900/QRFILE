@@ -57,11 +57,7 @@ class _AnalyzeResult {
 
 String _tooBigMessage(int original) {
   final hours = original / StreamSpeed.fast.effectiveBytesPerSecond / 3600;
-  return tr('Dosya çok büyük: ${formatBytes(original)}. QRFILE ile en fazla '
-      '${formatBytes(maxAnimatedFileSize)} gönderilebilir.\n\n'
-      'Bu boyut, QR ile yaklaşık ${hours.toStringAsFixed(1)} saat sürerdi ve alıcı telefonun '
-      'belleğine sığmayabilirdi. Dosyayı küçültüp (ör. videoyu sıkıştırıp ya da '
-      'parçalara ayırıp) tekrar deneyin.', 'File too large: ${formatBytes(original)}. QRFILE can send up to ${formatBytes(maxAnimatedFileSize)}.\n\nThis size would take about ${hours.toStringAsFixed(1)} hours over QR and might not fit in the receiving phone\'s memory. Make the file smaller (e.g. compress or split the video) and try again.');
+  return L('File too large: {0}. QRFILE can send up to {1}.\n\nThis size would take about {2} hours over QR and might not fit in the receiving phone\'s memory. Make the file smaller (e.g. compress or split the video) and try again.', [formatBytes(original), formatBytes(maxAnimatedFileSize), hours.toStringAsFixed(1)]);
 }
 
 _AnalyzeResult _analyze(_AnalyzeArgs a) {
@@ -148,7 +144,7 @@ class _SendScreenState extends State<SendScreen> {
   Future<void> _pick() async {
     setState(() {
       _busy = true;
-      _busyText = tr('Dosya seçiliyor…', 'Choosing file…');
+      _busyText = L('Choosing file…');
       _result = null;
     });
     try {
@@ -158,7 +154,7 @@ class _SendScreenState extends State<SendScreen> {
         withData: false,
         onFileLoading: (s) {
           if (s == FilePickerStatus.picking && mounted) {
-            setState(() => _busyText = tr('Dosya hazırlanıyor…', 'Preparing file…'));
+            setState(() => _busyText = L('Preparing file…'));
           }
         },
       );
@@ -171,7 +167,7 @@ class _SendScreenState extends State<SendScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        showError(context, tr('Dosya seçilemedi: $e', 'Could not choose file: $e'));
+        showError(context, L('Could not choose file: {0}', [e]));
       }
     }
   }
@@ -193,14 +189,14 @@ class _SendScreenState extends State<SendScreen> {
           setState(() => _busy = false);
           if (mounted) {
             showError(context,
-                tr('Seçilen ${files.length} dosya toplam ${formatBytes(total)}. En fazla ${formatBytes(maxAnimatedFileSize)} gönderilebilir.', 'The ${files.length} selected files total ${formatBytes(total)}. Up to ${formatBytes(maxAnimatedFileSize)} can be sent.'));
+                L('The {0} selected files total {1}. Up to {2} can be sent.', [files.length, formatBytes(total), formatBytes(maxAnimatedFileSize)]));
           }
           return;
         }
-        setState(() => _busyText = tr('${files.length} dosya tek pakette birleştiriliyor…', 'Combining ${files.length} files into one package…'));
+        setState(() => _busyText = L('Combining {0} files into one package…', [files.length]));
         final bytes = await compute(_zipFiles, [for (final f in files) (f.$1, f.$2)]);
         final dir = await getTemporaryDirectory();
-        final name = tr('QRFILE_${files.length}_dosya.zip', 'QRFILE_${files.length}_files.zip');
+        final name = L('QRFILE_{0}_files.zip', [files.length]);
         final out = File('${dir.path}/$name');
         await out.writeAsBytes(bytes, flush: true);
         setState(() {
@@ -213,7 +209,7 @@ class _SendScreenState extends State<SendScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        showError(context, tr('Dosya seçilemedi: $e', 'Could not choose file: $e'));
+        showError(context, L('Could not choose file: {0}', [e]));
       }
     }
   }
@@ -222,7 +218,7 @@ class _SendScreenState extends State<SendScreen> {
   Future<void> _handleDrop(List<DropItem> items) async {
     setState(() {
       _busy = true;
-      _busyText = tr('Bırakılan dosya alınıyor…', 'Receiving dropped file…');
+      _busyText = L('Receiving dropped file…');
       _result = null;
     });
     final dir = await getTemporaryDirectory();
@@ -263,7 +259,7 @@ class _SendScreenState extends State<SendScreen> {
     if (!mounted) return;
     if (files.isEmpty) {
       setState(() => _busy = false);
-      showError(context, tr('Bırakılan öğe bir dosya olarak okunamadı.', 'The dropped item could not be read as a file.'));
+      showError(context, L('The dropped item could not be read as a file.'));
       return;
     }
     await _useFiles(files);
@@ -273,7 +269,7 @@ class _SendScreenState extends State<SendScreen> {
     if (_path == null) return;
     setState(() {
       _busy = true;
-      _busyText = tr('Analiz ediliyor ve sıkıştırılıyor…', 'Analyzing and compressing…');
+      _busyText = L('Analyzing and compressing…');
       _result = null;
     });
     final s = await AppSettings.load();
@@ -304,7 +300,7 @@ class _SendScreenState extends State<SendScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      showError(context, tr('Analiz başarısız: $e', 'Analysis failed: $e'));
+      showError(context, L('Analysis failed: {0}', [e]));
     }
   }
 
@@ -321,13 +317,13 @@ class _SendScreenState extends State<SendScreen> {
     try {
       final f = await _qrPngFile();
       final out = await FilePicker.platform.saveFile(
-        dialogTitle: tr('QR kodu kaydet', 'Save QR code'),
+        dialogTitle: L('Save QR code'),
         fileName: f.uri.pathSegments.last,
         bytes: await f.readAsBytes(),
       );
-      if (out != null && mounted) showInfo(context, tr('QR kod kaydedildi.', 'QR code saved.'));
+      if (out != null && mounted) showInfo(context, L('QR code saved.'));
     } catch (e) {
-      if (mounted) showError(context, tr('Kaydedilemedi: $e', 'Could not save: $e'));
+      if (mounted) showError(context, L('Could not save: {0}', [e]));
     }
   }
 
@@ -335,9 +331,9 @@ class _SendScreenState extends State<SendScreen> {
     try {
       final f = await _qrPngFile();
       await Share.shareXFiles([XFile(f.path, mimeType: 'image/png')],
-          text: tr('QRFILE ile oluşturuldu: $_name', 'Created with QRFILE: $_name'));
+          text: L('Created with QRFILE: {0}', [_name]));
     } catch (e) {
-      if (mounted) showError(context, tr('Paylaşılamadı: $e', 'Could not share: $e'));
+      if (mounted) showError(context, L('Could not share: {0}', [e]));
     }
   }
 
@@ -346,7 +342,7 @@ class _SendScreenState extends State<SendScreen> {
     final cs = Theme.of(context).colorScheme;
     final r = _result;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Dosya Gönder', 'Send File'))),
+      appBar: AppBar(title: Text(L('Send File'))),
       body: DropRegion(
         formats: Formats.standardFormats,
         hitTestBehavior: HitTestBehavior.opaque,
@@ -373,10 +369,8 @@ class _SendScreenState extends State<SendScreen> {
           if (_path == null && !_busy)
             EmptyHint(
               icon: Icons.upload_file_rounded,
-              title: tr('Göndermek istediğiniz dosyayı seçin', 'Choose the file you want to send'),
-              text: tr('Fotoğraf, video, müzik, belge, uygulama… her tür dosya olur. '
-                  'Dosyayı buraya sürükleyip bırakabilir ya da aşağıdan seçebilirsiniz. '
-                  'Birden fazla dosya tek pakette birleştirilir. İnternet gerekmez.', 'Photos, videos, music, documents, apps… any kind of file works. Drag and drop the file here or choose it below. Several files are combined into one package. No internet needed.'),
+              title: L('Choose the file you want to send'),
+              text: L('Photos, videos, music, documents, apps… any kind of file works. Drag and drop the file here or choose it below. Several files are combined into one package. No internet needed.'),
             ),
           if (_name != null) ...[
             FileHeaderCard(name: _name!, size: _size ?? r?.originalSize ?? 0),
@@ -404,7 +398,7 @@ class _SendScreenState extends State<SendScreen> {
                     Row(children: [
                       Icon(Icons.block_rounded, color: cs.onErrorContainer),
                       SizedBox(width: 8),
-                      Text(tr('Bu dosya gönderilemiyor', 'This file can\'t be sent'),
+                      Text(L('This file can\'t be sent'),
                           style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
@@ -420,9 +414,8 @@ class _SendScreenState extends State<SendScreen> {
             StatusBanner(
               icon: Icons.grid_view_rounded,
               color: Colors.green,
-              title: tr('Hazır! Bu görseli alıcıya gösterin', 'Ready! Show this image to the receiver'),
-              text: tr('Dosyanız ${r.mosaic!.tiles.length} küçük QR\'dan oluşan tek bir görsele '
-                  'dönüştürüldü. Alıcı "Al" ekranında kamerayı görselin tamamına tutsun.', 'Your file was turned into one image made of ${r.mosaic!.tiles.length} small QR codes. The receiver points the camera at the whole image on the "Receive" screen.'),
+              title: L('Ready! Show this image to the receiver'),
+              text: L('Your file was turned into one image made of {0} small QR codes. The receiver points the camera at the whole image on the "Receive" screen.', [r.mosaic!.tiles.length]),
             ),
             SizedBox(height: 12),
             GestureDetector(
@@ -444,10 +437,10 @@ class _SendScreenState extends State<SendScreen> {
             ),
             SizedBox(height: 12),
             DetailsSection(rows: [
-              (tr('Orijinal boyut', 'Original size'), formatBytes(r.originalSize)),
-              (tr('Aktarılacak veri', 'Data to transfer'), formatBytes(r.payload!.bytes.length)),
-              (tr('Sıkıştırma', 'Compression'), r.payload!.method.label),
-              (tr('Çoklu QR', 'Multi-QR'), tr('${r.mosaic!.tiles.length} QR (${r.mosaic!.cols}×${r.mosaic!.rows}), sürüm ${r.mosaic!.tiles.first.version}', '${r.mosaic!.tiles.length} QR (${r.mosaic!.cols}×${r.mosaic!.rows}), version ${r.mosaic!.tiles.first.version}')),
+              (L('Original size'), formatBytes(r.originalSize)),
+              (L('Data to transfer'), formatBytes(r.payload!.bytes.length)),
+              (L('Compression'), r.payload!.method.label),
+              (L('Multi-QR'), L('{0} QR ({1}×{2}), version {3}', [r.mosaic!.tiles.length, r.mosaic!.cols, r.mosaic!.rows, r.mosaic!.tiles.first.version])),
               ('SHA-256', r.payload!.sha256Hex),
             ]),
             SizedBox(height: 16),
@@ -459,7 +452,7 @@ class _SendScreenState extends State<SendScreen> {
                         MosaicScreen(mosaic: r.mosaic!, title: r.payload!.fileName)),
               ),
               icon: Icon(Icons.fullscreen_rounded),
-              label: Text(tr('Tam Ekran Göster', 'Show Full Screen')),
+              label: Text(L('Show Full Screen')),
             ),
             SizedBox(height: 10),
             Row(
@@ -468,7 +461,7 @@ class _SendScreenState extends State<SendScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _saveQr,
                     icon: Icon(Icons.download_rounded),
-                    label: Text(tr('Görseli Kaydet', 'Save Image')),
+                    label: Text(L('Save Image')),
                   ),
                 ),
                 SizedBox(width: 10),
@@ -476,7 +469,7 @@ class _SendScreenState extends State<SendScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _shareQr,
                     icon: Icon(Icons.share_rounded),
-                    label: Text(tr('Paylaş', 'Share')),
+                    label: Text(L('Share')),
                   ),
                 ),
               ],
@@ -494,7 +487,7 @@ class _SendScreenState extends State<SendScreen> {
                       Icon(Icons.motion_photos_on_rounded, color: cs.onPrimaryContainer),
                       SizedBox(width: 8),
                       Expanded(
-                        child: Text(tr('Hareketli QR ile gönderilecek', 'Will be sent as an animated QR'),
+                        child: Text(L('Will be sent as an animated QR'),
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 16,
@@ -503,18 +496,14 @@ class _SendScreenState extends State<SendScreen> {
                     ]),
                     SizedBox(height: 8),
                     Text(
-                      tr('Dosyanız büyük olduğu için QR kod ekranda sürekli değişerek '
-                      'dosyayı parça parça aktaracak. Alıcı "Al" ekranında kamerayı QR\'a '
-                      'tutsun ve ilerleme %100 olana kadar beklesin. Kaçan parçalar '
-                      'kendiliğinden tamamlanır.', 'Because your file is large, the QR code will keep changing on screen and transfer the file piece by piece. The receiver points the camera at it on the "Receive" screen and waits until it reaches 100%. Missed pieces are filled in automatically.'),
+                      L('Because your file is large, the QR code will keep changing on screen and transfer the file piece by piece. The receiver points the camera at it on the "Receive" screen and waits until it reaches 100%. Missed pieces are filled in automatically.'),
                       style: TextStyle(color: cs.onPrimaryContainer),
                     ),
                     SizedBox(height: 10),
                     Builder(builder: (_) {
                       final sp = autoSpeedFor(r.payload!.bytes.length);
                       return Text(
-                        tr('Hız otomatik seçildi: ${sp.label} (${sp.fps} kare/sn)\n'
-                        'Tahmini süre ≈ ${formatDuration(Duration(seconds: (r.payload!.bytes.length / sp.effectiveBytesPerSecond).ceil()))}', 'Speed chosen automatically: ${sp.label} (${sp.fps} frames/s)\nEstimated time ≈ ${formatDuration(Duration(seconds: (r.payload!.bytes.length / sp.effectiveBytesPerSecond).ceil()))}'),
+                        L('Speed chosen automatically: {0} ({1} frames/s)\nEstimated time ≈ {2}', [sp.label, sp.fps, formatDuration(Duration(seconds: (r.payload!.bytes.length / sp.effectiveBytesPerSecond).ceil()))]),
                         style: TextStyle(
                             color: cs.onPrimaryContainer, fontWeight: FontWeight.w700),
                       );
@@ -525,9 +514,9 @@ class _SendScreenState extends State<SendScreen> {
             ),
             SizedBox(height: 12),
             DetailsSection(rows: [
-              (tr('Orijinal boyut', 'Original size'), formatBytes(r.originalSize)),
-              (tr('Aktarılacak veri', 'Data to transfer'), formatBytes(r.payload!.bytes.length)),
-              (tr('Sıkıştırma', 'Compression'), r.payload!.method.label),
+              (L('Original size'), formatBytes(r.originalSize)),
+              (L('Data to transfer'), formatBytes(r.payload!.bytes.length)),
+              (L('Compression'), r.payload!.method.label),
               ('SHA-256', r.payload!.sha256Hex),
             ]),
             SizedBox(height: 16),
@@ -543,16 +532,15 @@ class _SendScreenState extends State<SendScreen> {
                 ),
               ),
               icon: Icon(Icons.play_circle_fill_rounded),
-              label: Text(tr('Göndermeye Başla', 'Start Sending')),
+              label: Text(L('Start Sending')),
             ),
           ],
           if (r != null && r.qr != null && r.payload != null) ...[
             StatusBanner(
               icon: Icons.check_circle_rounded,
               color: Colors.green,
-              title: tr('Hazır! Bu QR kodu alıcıya gösterin', 'Ready! Show this QR code to the receiver'),
-              text: tr('Dosyanızın tamamı tek bir QR kodun içinde. Alıcı "Al" ekranında '
-                  'kamerayı koda tutması yeterli.', 'Your whole file is inside a single QR code. The receiver just points the camera at it on the "Receive" screen.'),
+              title: L('Ready! Show this QR code to the receiver'),
+              text: L('Your whole file is inside a single QR code. The receiver just points the camera at it on the "Receive" screen.'),
             ),
             SizedBox(height: 12),
             GestureDetector(
@@ -573,7 +561,7 @@ class _SendScreenState extends State<SendScreen> {
             ),
             SizedBox(height: 8),
             Center(
-              child: Text(tr('Büyütmek için QR koda dokunun', 'Tap the code to enlarge'),
+              child: Text(L('Tap the code to enlarge'),
                   style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
             ),
             if (r.qr!.kind == QrKind.color) ...[
@@ -583,9 +571,7 @@ class _SendScreenState extends State<SendScreen> {
                 child: Padding(
                   padding: EdgeInsets.all(14),
                   child: Text(
-                    tr('Dosya standart QR kapasitesini aştığı için 3 katmanlı RENKLİ QR '
-                    'oluşturuldu (yine tek kod). Alıcı, "Al" ekranındaki '
-                    '"Fotoğrafla Oku" seçeneğini kullanmalı.', 'The file exceeded the standard QR capacity, so a 3-layer COLOR QR was created (still a single code). The receiver must use "Read from Photo" on the "Receive" screen.'),
+                    L('The file exceeded the standard QR capacity, so a 3-layer COLOR QR was created (still a single code). The receiver must use "Read from Photo" on the "Receive" screen.'),
                     style: TextStyle(color: cs.onTertiaryContainer),
                   ),
                 ),
@@ -593,18 +579,18 @@ class _SendScreenState extends State<SendScreen> {
             ],
             SizedBox(height: 16),
             DetailsSection(rows: [
-              (tr('Orijinal boyut', 'Original size'), formatBytes(r.originalSize)),
-              (tr('QR içindeki veri', 'Data inside QR'), formatBytes(r.payload!.bytes.length)),
-              (tr('Sıkıştırma', 'Compression'), r.payload!.method.label),
+              (L('Original size'), formatBytes(r.originalSize)),
+              (L('Data inside QR'), formatBytes(r.payload!.bytes.length)),
+              (L('Compression'), r.payload!.method.label),
               (
-                tr('Kazanç', 'Saving'),
+                L('Saving'),
                 r.originalSize == 0
                     ? '-'
                     : '%${(100 - r.payload!.compressedSize * 100 / r.originalSize).clamp(0, 100).toStringAsFixed(1)}'
               ),
-              (tr('QR türü', 'QR type'), r.qr!.kind == QrKind.color ? tr('Renkli (3 katman)', 'Color (3 layers)') : tr('Standart', 'Standard')),
-              (tr('QR sürümü', 'QR version'), tr('${r.qr!.version} (${r.qr!.size}×${r.qr!.size} modül)', '${r.qr!.version} (${r.qr!.size}×${r.qr!.size} modules)')),
-              (tr('Hata düzeltme', 'Error correction'), r.qr!.ecc),
+              (L('QR type'), r.qr!.kind == QrKind.color ? L('Color (3 layers)') : L('Standard')),
+              (L('QR version'), L('{0} ({1}×{1} modules)', [r.qr!.version, r.qr!.size])),
+              (L('Error correction'), r.qr!.ecc),
               ('SHA-256', r.payload!.sha256Hex),
             ]),
             SizedBox(height: 16),
@@ -615,7 +601,7 @@ class _SendScreenState extends State<SendScreen> {
                     builder: (_) => QrFullscreenScreen(qr: r.qr!, title: r.payload!.fileName)),
               ),
               icon: Icon(Icons.fullscreen_rounded),
-              label: Text(tr('Tam Ekran Göster', 'Show Full Screen')),
+              label: Text(L('Show Full Screen')),
             ),
             SizedBox(height: 10),
             Row(
@@ -624,7 +610,7 @@ class _SendScreenState extends State<SendScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _saveQr,
                     icon: Icon(Icons.download_rounded),
-                    label: Text(tr('Kaydet', 'Save')),
+                    label: Text(L('Save')),
                   ),
                 ),
                 SizedBox(width: 10),
@@ -632,7 +618,7 @@ class _SendScreenState extends State<SendScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _shareQr,
                     icon: Icon(Icons.share_rounded),
-                    label: Text(tr('Paylaş', 'Share')),
+                    label: Text(L('Share')),
                   ),
                 ),
               ],
@@ -643,13 +629,13 @@ class _SendScreenState extends State<SendScreen> {
             FilledButton.icon(
               onPressed: _pick,
               icon: Icon(Icons.folder_open_rounded),
-              label: Text(tr('Dosya Seç', 'Choose File')),
+              label: Text(L('Choose File')),
             ),
           if (!_busy && _path != null)
             OutlinedButton.icon(
               onPressed: _pick,
               icon: Icon(Icons.folder_open_rounded),
-              label: Text(tr('Başka Dosya Seç', 'Choose Another File')),
+              label: Text(L('Choose Another File')),
             ),
         ],
       ),
@@ -669,7 +655,7 @@ class _SendScreenState extends State<SendScreen> {
                         children: [
                           Icon(Icons.file_download_rounded, size: 72, color: cs.primary),
                           const SizedBox(height: 12),
-                          Text(tr('Dosyayı buraya bırakın', 'Drop the file here'),
+                          Text(L('Drop the file here'),
                               style: TextStyle(
                                   fontSize: 20, fontWeight: FontWeight.w800, color: cs.primary)),
                         ],

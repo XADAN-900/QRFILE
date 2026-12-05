@@ -14,11 +14,11 @@ enum EccChoice { auto, l, m, q, h }
 
 extension EccChoiceLabel on EccChoice {
   String get label => switch (this) {
-        EccChoice.auto => tr('Otomatik (önerilen)', 'Automatic (recommended)'),
-        EccChoice.l => tr('L – %7 (en yüksek kapasite)', 'L – 7% (highest capacity)'),
-        EccChoice.m => tr('M – %15', 'M – 15%'),
-        EccChoice.q => tr('Q – %25', 'Q – 25%'),
-        EccChoice.h => tr('H – %30 (en dayanıklı)', 'H – 30% (most robust)'),
+        EccChoice.auto => L('Automatic (recommended)'),
+        EccChoice.l => L('L – 7% (highest capacity)'),
+        EccChoice.m => L('M – 15%'),
+        EccChoice.q => L('Q – 25%'),
+        EccChoice.h => L('H – 30% (most robust)'),
       };
 }
 
@@ -164,7 +164,7 @@ QrMatrixSet buildQr(BuildQrRequest r) {
     final c = _buildFor(contents, QrKind.color, r.ecc, p.length);
     if (c != null) return c;
   }
-  throw const QrFileException('Veri seçilen ayarlarla tek QR koda sığmıyor.', 'Data does not fit into a single QR code with the selected settings.');
+  throw const QrFileException('Data does not fit into a single QR code with the selected settings.');
 }
 
 /// Taranan metin(ler)den QRFILE paketini yeniden kurar.
@@ -177,7 +177,7 @@ Uint8List assemblePayload(Iterable<String> texts) {
       try {
         return base45Decode(t.substring(_stdPrefix.length, t.length - 1));
       } on FormatException catch (e) {
-        throw const QrFileException('Geçersiz QR verisi.', 'Invalid QR data.');
+        throw const QrFileException('Invalid QR data.');
       }
     }
     if (t.startsWith(_colorPrefix)) {
@@ -191,24 +191,20 @@ Uint8List assemblePayload(Iterable<String> texts) {
     try {
       return base45Decode(colorParts[0]! + colorParts[1]! + colorParts[2]!);
     } on FormatException catch (e) {
-      throw const QrFileException('Geçersiz QR verisi.', 'Invalid QR data.');
+      throw const QrFileException('Invalid QR data.');
     }
   }
   if (colorParts.isNotEmpty) {
-    throw QrFileException(
-        'Renkli QR kodun yalnızca ${colorParts.length}/3 katmanı okunabildi. '
-        'Daha yakından, net ve parlamasız bir fotoğraf çekin.',
-        'Only ${colorParts.length}/3 layers of the color QR could be read. '
-        'Take a closer, sharper photo without glare.');
+    throw QrFileException('Only {0}/3 layers of the color QR could be read. Take a closer, sharper photo without glare.', [colorParts.length]);
   }
-  throw const QrFileException('Bu bir QRFILE kodu değil.', 'This is not a QRFILE code.');
+  throw const QrFileException('This is not a QRFILE code.');
 }
 
 bool isColorLayerText(String t) => t.trim().startsWith(_colorPrefix);
 
 img.Image _loadImage(Uint8List encodedImage) {
   var image = img.decodeImage(encodedImage);
-  if (image == null) throw const QrFileException('Görsel açılamadı.', 'Image could not be opened.');
+  if (image == null) throw const QrFileException('Image could not be opened.');
   image = img.bakeOrientation(image);
   const maxSide = 2600;
   if (math.max(image.width, image.height) > maxSide) {
@@ -355,7 +351,7 @@ bool hasCompleteSet(Iterable<String> texts) {
 /// Akış QR karesini tek bir standart QR matrisine dönüştürür.
 QrMatrixSet encodeFrameQr(String text, {String ecc = 'M'}) {
   final e = _encode(text, _levels[ecc]!, ecc);
-  if (e == null) throw const QrFileException('Kare QR koda sığmadı.', 'Frame did not fit into a QR code.');
+  if (e == null) throw const QrFileException('Frame did not fit into a QR code.');
   return QrMatrixSet(
     kind: QrKind.standard,
     size: e.size,

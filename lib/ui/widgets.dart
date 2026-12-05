@@ -109,7 +109,7 @@ class InfoTable extends StatelessWidget {
               InkWell(
                 onLongPress: () {
                   Clipboard.setData(ClipboardData(text: v));
-                  showInfo(context, tr('$k kopyalandı.', '$k copied.'));
+                  showInfo(context, L('{0} copied.', [k]));
                 },
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
@@ -151,7 +151,7 @@ class DetailsSection extends StatelessWidget {
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           leading: Icon(Icons.info_outline_rounded),
-          title: Text(tr('Teknik ayrıntılar', 'Technical details')),
+          title: Text(L('Technical details')),
           childrenPadding: EdgeInsets.zero,
           children: [InfoTable(rows: rows, flat: true)],
         ),

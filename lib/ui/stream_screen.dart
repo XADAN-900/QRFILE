@@ -91,7 +91,7 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: Icon(Icons.close_rounded, color: Colors.black87),
-                    tooltip: tr('Kapat', 'Close'),
+                    tooltip: L('Close'),
                   ),
                   Expanded(
                     child: Text(
@@ -125,23 +125,20 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    tr('Alıcı "Al" ekranını açıp kamerayı bu koda tutsun ve %100 olana kadar '
-                    'beklesin. Kaçan parçalar kendiliğinden tamamlanır.', 'The receiver opens the "Receive" screen, points the camera at this code and waits until 100%. Missed pieces are filled in automatically.'),
+                    L('The receiver opens the "Receive" screen, points the camera at this code and waits until 100%. Missed pieces are filled in automatically.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                   SizedBox(height: 8),
                   Text(
-                    tr('Kare ${_seed} • ${_enc.k} blok • Tur ${round.toStringAsFixed(1)} • '
-                    'Tahmini süre ≈ ${formatDuration(est)}', 'Frame ${_seed} • ${_enc.k} blocks • Round ${round.toStringAsFixed(1)} • Estimated time ≈ ${formatDuration(est)}'),
+                    L('Frame {0} • {1} blocks • Round {2} • Estimated time ≈ {3}', [_seed, _enc.k, round.toStringAsFixed(1), formatDuration(est)]),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   if (_frame != null)
                     Text(
                       textAlign: TextAlign.center,
-                      tr('QR sürümü ${_frame!.version} • ${_speed.fps} kare/sn • '
-                      '${_speed.blockSize} bayt/kare', 'QR version ${_frame!.version} • ${_speed.fps} frames/s • ${_speed.blockSize} bytes/frame'),
+                      L('QR version {0} • {1} frames/s • {2} bytes/frame', [_frame!.version, _speed.fps, _speed.blockSize]),
                       style: TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                   SizedBox(height: 8),
@@ -150,7 +147,7 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                     children: [
                       Flexible(
                         child: Text(
-                          tr('Hız: otomatik (${_speed.label}, dosya boyutuna göre)', 'Speed: automatic (${_speed.label}, based on file size)'),
+                          L('Speed: automatic ({0}, based on file size)', [_speed.label]),
                           style: TextStyle(color: Color(0xFF22D3EE), fontSize: 12),
                         ),
                       ),
@@ -165,7 +162,7 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                           }
                         },
                         icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-                        tooltip: _paused ? tr('Devam', 'Resume') : tr('Duraklat', 'Pause'),
+                        tooltip: _paused ? L('Resume') : L('Pause'),
                       ),
                     ],
                   ),

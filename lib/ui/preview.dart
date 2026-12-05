@@ -43,15 +43,13 @@ class FilePreview extends StatelessWidget {
       case FileCategory.executable:
         return _InfoBox(
           icon: Icons.gpp_maybe_rounded,
-          text: tr('Güvenlik nedeniyle çalıştırılabilir dosyaların önizlemesi yapılmaz '
-              've otomatik olarak açılmaz.', 'For safety, executable files are not previewed and never opened automatically.'),
+          text: L('For safety, executable files are not previewed and never opened automatically.'),
         );
       case FileCategory.document:
       case FileCategory.other:
         return _InfoBox(
           icon: t.icon,
-          text: tr('Bu dosya türü için uygulama içi önizleme yok. Dosyayı kaydedebilir '
-              'veya "Paylaş / Başka Uygulamada Aç" ile uygun bir uygulamada açabilirsiniz.', 'No in-app preview for this file type. You can save it or open it in a suitable app with "Share / Open in Another App".'),
+          text: L('No in-app preview for this file type. You can save it or open it in a suitable app with "Share / Open in Another App".'),
         );
     }
   }
@@ -60,7 +58,7 @@ class FilePreview extends StatelessWidget {
 String _decodeText(Uint8List data) {
   final s = utf8.decode(data, allowMalformed: true);
   if (s.length > _maxTextPreview) {
-    return tr('${s.substring(0, _maxTextPreview)}\n\n… (önizleme kısaltıldı, dosyanın tamamı kaydedilir)', '${s.substring(0, _maxTextPreview)}\n\n… (preview shortened, the full file will be saved)');
+    return L('{0}\n\n… (preview shortened, the full file will be saved)', [s.substring(0, _maxTextPreview)]);
   }
   return s;
 }
@@ -124,7 +122,7 @@ class _ImagePreview extends StatelessWidget {
               data,
               fit: BoxFit.contain,
               errorBuilder: (_, __, ___) =>
-                  _InfoBox(icon: Icons.broken_image_rounded, text: tr('Görsel çözülemedi.', 'Image could not be decoded.')),
+                  _InfoBox(icon: Icons.broken_image_rounded, text: L('Image could not be decoded.')),
             ),
           ),
         ),
@@ -222,10 +220,10 @@ class _ZipPreview extends StatelessWidget {
     try {
       files = ZipDecoder().decodeBytes(data).files.where((f) => f.isFile).toList();
     } catch (_) {
-      return _InfoBox(icon: Icons.folder_zip_rounded, text: tr('ZIP içeriği okunamadı.', 'ZIP contents could not be read.'));
+      return _InfoBox(icon: Icons.folder_zip_rounded, text: L('ZIP contents could not be read.'));
     }
     if (files.isEmpty) {
-      return _InfoBox(icon: Icons.folder_zip_rounded, text: tr('Arşiv boş.', 'The archive is empty.'));
+      return _InfoBox(icon: Icons.folder_zip_rounded, text: L('The archive is empty.'));
     }
     return Card(
       child: Container(
@@ -332,7 +330,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
     _c.initialize().then((_) {
       if (mounted) setState(() {});
     }).catchError((Object e) {
-      if (mounted) setState(() => _error = tr('Video oynatılamadı.', 'Video could not be played.'));
+      if (mounted) setState(() => _error = L('Video could not be played.'));
     });
     _c.addListener(() {
       if (mounted) setState(() {});

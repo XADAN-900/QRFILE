@@ -447,26 +447,45 @@ const Map<String, String> _enLabels = {
   'Şifreli dosya (GPG)': 'Encrypted file (GPG)',
 };
 
-String _lbl(String turkish) => tr(turkish, _enLabels[turkish] ?? turkish);
+String _lbl(String turkish, FileCategory c, String ext) {
+  final lang = langCode;
+  if (lang == 'tr') return turkish;
+  final en = _enLabels[turkish] ?? turkish;
+  if (lang == 'en' || ext.isEmpty) return L(en);
+  return '${ext.toUpperCase()} · ${_categoryName(c)}';
+}
+
+String _categoryName(FileCategory c) => switch (c) {
+      FileCategory.image => L('Image'),
+      FileCategory.pdf => L('PDF document'),
+      FileCategory.text => L('Text'),
+      FileCategory.code => L('Source code'),
+      FileCategory.audio => L('Audio'),
+      FileCategory.video => L('Video'),
+      FileCategory.archive => L('Archive'),
+      FileCategory.executable => L('Program / installer'),
+      FileCategory.document => L('Document'),
+      FileCategory.other => L('File'),
+    };
 
 FileTypeInfo fileTypeOf(String name) {
   final ext = extensionOf(name);
   final t = _types[ext];
   if (_code.containsKey(ext) && (t == null || t.$1 == FileCategory.code)) {
-    final label = t != null ? _lbl(t.$2) : tr('${ext.toUpperCase()} kod dosyası', '${ext.toUpperCase()} source file');
+    final label = t != null ? _lbl(t.$2, FileCategory.code, ext) : L('{0} source file', [ext.toUpperCase()]);
     return FileTypeInfo(FileCategory.code, label, Icons.code_rounded, _code[ext]);
   }
-  if (t != null) return FileTypeInfo(t.$1, _lbl(t.$2), t.$3);
+  if (t != null) return FileTypeInfo(t.$1, _lbl(t.$2, t.$1, ext), t.$3);
   if (_code.containsKey(ext)) {
     return FileTypeInfo(
-        FileCategory.code, tr('${ext.toUpperCase()} kod dosyası', '${ext.toUpperCase()} source file'), Icons.code_rounded, _code[ext]);
+        FileCategory.code, L('{0} source file', [ext.toUpperCase()]), Icons.code_rounded, _code[ext]);
   }
   final lower = name.toLowerCase();
   if (lower == 'dockerfile' || lower == 'makefile' || lower == 'readme' || lower == 'license') {
-    return FileTypeInfo(FileCategory.text, tr('Metin dosyası', 'Text file'), Icons.article_rounded);
+    return FileTypeInfo(FileCategory.text, L('Text file'), Icons.article_rounded);
   }
   return FileTypeInfo(FileCategory.other,
-      ext.isEmpty ? tr('Dosya', 'File') : tr('${ext.toUpperCase()} dosyası', '${ext.toUpperCase()} file'), Icons.insert_drive_file_rounded);
+      ext.isEmpty ? L('File') : L('{0} file', [ext.toUpperCase()]), Icons.insert_drive_file_rounded);
 }
 
 String formatBytes(int bytes) {
@@ -479,5 +498,5 @@ String formatBytes(int bytes) {
     i++;
   }
   final s = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(v >= 10 ? 1 : 2);
-  return '${isTurkish ? s.replaceAll('.', ',') : s} ${units[i]}';
+  return '${usesDecimalComma ? s.replaceAll('.', ',') : s} ${units[i]}';
 }

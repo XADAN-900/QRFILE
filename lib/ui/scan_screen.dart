@@ -99,7 +99,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         continue;
       }
       if (isColorLayerText(raw)) {
-        _hint(tr('Bu renkli bir QRFILE kodu. Aşağıdan "Fotoğrafla Oku" seçin.', 'This is a color QRFILE code. Choose "Read from Photo" below.'));
+        _hint(L('This is a color QRFILE code. Choose "Read from Photo" below.'));
         continue;
       }
       if (raw.trim().startsWith('QFS')) {
@@ -185,7 +185,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       await _processPayload(assemblePayload(texts));
     } catch (e) {
       if (!mounted) return;
-      await _showFailure(e is QrFileException ? e.message : tr('Okuma hatası: $e', 'Read error: $e'));
+      await _showFailure(e is QrFileException ? e.message : L('Read error: {0}', [e]));
     }
   }
 
@@ -200,9 +200,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: Icon(Icons.error_outline_rounded),
-        title: Text(tr('Dosya alınamadı', 'File could not be received')),
+        title: Text(L('File could not be received')),
         content: Text(msg),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Tamam', 'OK')))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L('OK')))],
       ),
     );
     _safeStart();
@@ -211,7 +211,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   Future<void> _processPayload(Uint8List payload) async {
     setState(() {
       _handling = true;
-      _busyText = tr('Dosya yeniden oluşturuluyor ve SHA-256 doğrulanıyor…', 'Rebuilding the file and verifying SHA-256…');
+      _busyText = L('Rebuilding the file and verifying SHA-256…');
     });
     await _safeStop();
     try {
@@ -223,7 +223,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       );
     } catch (e) {
       if (!mounted) return;
-      await _showFailure(e is QrFileException ? e.message : tr('Okuma hatası: $e', 'Read error: $e'));
+      await _showFailure(e is QrFileException ? e.message : L('Read error: {0}', [e]));
     }
   }
 
@@ -241,11 +241,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _safeStart();
         return;
       }
-      setState(() => _busyText = tr('Görsel çözümleniyor…', 'Analyzing image…'));
+      setState(() => _busyText = L('Analyzing image…'));
       final bytes = await x.readAsBytes();
       final found = <String>{...await _mlkit(x.path)};
       if (!hasCompleteSet(found)) {
-        if (mounted) setState(() => _busyText = tr('Renk katmanları ayrıştırılıyor…', 'Separating color layers…'));
+        if (mounted) setState(() => _busyText = L('Separating color layers…'));
         final pngs = await compute(splitChannelPngs, bytes);
         final dir = await getTemporaryDirectory();
         for (var i = 0; i < pngs.length && !hasCompleteSet(found); i++) {
@@ -258,7 +258,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         }
       }
       if (!hasCompleteSet(found)) {
-        if (mounted) setState(() => _busyText = tr('Ayrıntılı çözümleme yapılıyor…', 'Running detailed analysis…'));
+        if (mounted) setState(() => _busyText = L('Running detailed analysis…'));
         found.addAll(await compute(decodeQrImage, bytes));
       }
       final texts = found.toList();
@@ -271,15 +271,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       }
       if (texts.isNotEmpty && texts.every(isMosaicTile)) {
         throw QrFileException(
-            tr('Mozaikteki ${_mos?.total ?? 0} QR\'dan ${_mos?.count ?? 0} tanesi okunabildi. '
-                'Canlı taramada kamerayı görselin üzerinde gezdirerek eksikleri tamamlayabilirsiniz.',
-                'Only ${_mos?.count ?? 0} of ${_mos?.total ?? 0} QR codes in the image could be read. '
-                'Move the camera slowly over the image in live scan to complete the rest.'));
+            L('Only {0} of {1} QR codes in the image could be read. Move the camera slowly over the image in live scan to complete the rest.', [_mos?.count ?? 0, _mos?.total ?? 0]));
       }
       if (texts.isEmpty) {
         throw QrFileException(
-            tr('Görselde okunabilir QR kod bulunamadı. QR kodu kadraja tam alın, '
-            'parlama olmasın, net ve yakından çekin.', 'No readable QR code found in the image. Fit the whole QR code in the frame, avoid glare, and take a sharp, close photo.'));
+            L('No readable QR code found in the image. Fit the whole QR code in the frame, avoid glare, and take a sharp, close photo.'));
       }
       await _process(texts);
     } catch (e) {
@@ -288,7 +284,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _handling = false;
         _busyText = null;
       });
-      showError(context, e is QrFileException ? e.message : tr('Hata: $e', 'Error: $e'));
+      showError(context, e is QrFileException ? e.message : L('Error: {0}', [e]));
       _safeStart();
     }
   }
@@ -316,12 +312,12 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text(tr('Al – QR Tara', 'Receive – Scan QR')),
+        title: Text(L('Receive – Scan QR')),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-            tooltip: tr('Fener', 'Flashlight'),
+            tooltip: L('Flashlight'),
             onPressed: () async {
               try {
                 await _c.toggleTorch();
@@ -351,9 +347,8 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                               padding: EdgeInsets.all(24),
                               child: Text(
                                 error.errorCode == MobileScannerErrorCode.permissionDenied
-                                    ? tr('Kamera izni verilmedi. Ayarlardan QRFILE için kamera '
-                                        'iznini açın veya aşağıdan galeriden görsel seçin.', 'Camera permission was not granted. Enable camera access for QRFILE in Settings, or pick an image from the gallery below.')
-                                    : tr('Kamera başlatılamadı (${error.errorCode.name}).', 'Camera could not be started (${error.errorCode.name}).'),
+                                    ? L('Camera permission was not granted. Enable camera access for QRFILE in Settings, or pick an image from the gallery below.')
+                                    : L('Camera could not be started ({0}).', [error.errorCode.name]),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: Colors.white),
                               ),
@@ -407,7 +402,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  tr('Çoklu QR okunuyor • ${_mos!.count}/${_mos!.total} QR', 'Reading multi-QR • ${_mos!.count}/${_mos!.total} QR'),
+                                  L('Reading multi-QR • {0}/{1} QR', [_mos!.count, _mos!.total]),
                                   style: TextStyle(
                                       color: Colors.white, fontWeight: FontWeight.w700),
                                 ),
@@ -419,7 +414,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                                 ),
                                 SizedBox(height: 6),
                                 Text(
-                                  tr('Görselin tamamını kadraja alın; eksikler için kamerayı yavaşça gezdirin.', 'Fit the whole image in the frame; move the camera slowly for any missing parts.'),
+                                  L('Fit the whole image in the frame; move the camera slowly for any missing parts.'),
                                   style: TextStyle(color: Colors.white70, fontSize: 12),
                                 ),
                               ],
@@ -443,7 +438,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                                     SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        tr('Dosya alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}', 'Receiving file • ${(_dec!.progress * 100).toStringAsFixed(1)}%'),
+                                        L('Receiving file • {0}%', [(_dec!.progress * 100).toStringAsFixed(1)]),
                                         style: TextStyle(
                                             color: Colors.white, fontWeight: FontWeight.w700),
                                       ),
@@ -452,7 +447,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                                       visualDensity: VisualDensity.compact,
                                       onPressed: () => setState(() => _dec = null),
                                       icon: Icon(Icons.close_rounded, color: Colors.white70),
-                                      tooltip: tr('Alımı iptal et', 'Cancel receiving'),
+                                      tooltip: L('Cancel receiving'),
                                     ),
                                   ],
                                 ),
@@ -464,10 +459,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                                 ),
                                 SizedBox(height: 6),
                                 Text(
-                                  tr('${_dec!.known}/${_dec!.k} blok • ${_dec!.framesUsed} kare • '
-                                      '${formatBytes(_dec!.length)} • Telefonu sabit tutun',
-                                      '${_dec!.known}/${_dec!.k} blocks • ${_dec!.framesUsed} frames • '
-                                      '${formatBytes(_dec!.length)} • Hold the phone steady'),
+                                  L('{0}/{1} blocks • {2} frames • {3} • Hold the phone steady', [_dec!.known, _dec!.k, _dec!.framesUsed, formatBytes(_dec!.length)]),
                                   style: TextStyle(color: Colors.white70, fontSize: 12),
                                 ),
                               ],
@@ -486,7 +478,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        tr('Her QR kod okunur. QRFILE kodları dosyaya dönüştürülür.', 'Any QR code can be read. QRFILE codes are turned into files.'),
+                        L('Any QR code can be read. QRFILE codes are turned into files.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white70, fontSize: 13),
                       ),
@@ -497,7 +489,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                             child: FilledButton.icon(
                               onPressed: _handling ? null : () => _fromImage(ImageSource.camera),
                               icon: Icon(Icons.photo_camera_rounded),
-                              label: FittedBox(child: Text(tr('Fotoğrafla Oku', 'Read from Photo'))),
+                              label: FittedBox(child: Text(L('Read from Photo'))),
                             ),
                           ),
                           SizedBox(width: 10),
@@ -509,7 +501,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                               ),
                               onPressed: _handling ? null : () => _fromImage(ImageSource.gallery),
                               icon: Icon(Icons.photo_library_rounded),
-                              label: FittedBox(child: Text(tr('Galeriden', 'Gallery'))),
+                              label: FittedBox(child: Text(L('Gallery'))),
                             ),
                           ),
                         ],

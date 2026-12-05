@@ -30,6 +30,20 @@ jobs:
           flutter create --platforms=android --org com.qrfile --project-name qrfile .
           python3 tool/patch_android.py
 
+      - name: Arayüzü tüm dillere otomatik çevir
+        continue-on-error: true
+        run: |
+          pip install --quiet deep-translator
+          python3 tool/translate_all.py
+
+      - name: Yeni çevirileri depoya kaydet
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/l10n tool/l10n/auto_cache.json
+          git diff --cached --quiet || (git commit -m "Otomatik çeviriler güncellendi [skip ci]" && git push)
+
       - name: Paketler
         run: flutter pub get
 

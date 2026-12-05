@@ -83,7 +83,7 @@ class _MosaicScreenState extends State<MosaicScreen> {
               child: IconButton.filledTonal(
                 onPressed: () => Navigator.pop(context),
                 icon: Icon(Icons.close_rounded),
-                tooltip: tr('Kapat', 'Close'),
+                tooltip: L('Close'),
               ),
             ),
             Positioned(
@@ -96,8 +96,7 @@ class _MosaicScreenState extends State<MosaicScreen> {
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Text(
-                    tr('${widget.title} • ${widget.mosaic.tiles.length} QR tek görselde. '
-                    'Alıcı tüm görseli kadraja alsın; ekran parlaklığını artırın.', '${widget.title} • ${widget.mosaic.tiles.length} QR codes in one image. The receiver should fit the whole image in the camera; turn up the screen brightness.'),
+                    L('{0} • {1} QR codes in one image. The receiver should fit the whole image in the camera; turn up the screen brightness.', [widget.title, widget.mosaic.tiles.length]),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 12),
                   ),
