@@ -32,10 +32,10 @@ jobs:
 
       - name: Arayüzü tüm dillere otomatik çevir
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 24
         run: |
           pip install --quiet requests
-          python3 -u tool/translate_all.py --budget 14
+          python3 -u tool/translate_all.py --budget 16
 
       - name: Yeni çevirileri depoya kaydet
         continue-on-error: true

@@ -45,12 +45,18 @@ class GoogleClient:
         self.s = requests.Session()
         self.src, self.tgt = source, target
 
-    def translate(self, text):
-        r = self.s.get(ENDPOINT, params={'client': 'gtx', 'sl': self.src, 'tl': self.tgt,
-                                         'dt': 't', 'q': text}, timeout=25)
-        r.raise_for_status()
-        data = r.json()
-        return ''.join(seg[0] for seg in data[0] if seg and seg[0])
+    def translate(self, text, tries=5):
+        for a in range(tries):
+            r = self.s.get(ENDPOINT, params={'client': 'gtx', 'sl': self.src, 'tl': self.tgt,
+                                             'dt': 't', 'ie': 'UTF-8', 'oe': 'UTF-8', 'q': text},
+                           timeout=25)
+            if r.status_code == 429 or r.status_code >= 500:
+                time.sleep(15 * (a + 1))  # Google hız sınırı: bekle ve tekrar dene
+                continue
+            r.raise_for_status()
+            data = r.json()
+            return ''.join(seg[0] for seg in data[0] if seg and seg[0])
+        raise RuntimeError('translate_a/single: %d' % r.status_code)
 
 LIT = re.compile(r"\b(?:L|QrFileException)\(\s*'((?:[^'\\\n]|\\.)*)'")
 
@@ -168,7 +174,7 @@ def main():
     print('Google dilleri:', len(langs))
     if not offline:
         try:
-            print('Bağlantı testi:', GoogleClient('en', 'de').translate('Save file'))
+            print('Bağlantı testi:', GoogleClient('en', 'de').translate('Save file', tries=8), flush=True)
         except Exception as e:  # ağ yoksa yalnızca mevcut çeviriler
             print('Otomatik çeviri kullanılamıyor:', e)
             offline = True
@@ -183,7 +189,7 @@ def main():
 
     if todo and not offline:
         print('Çevrilecek dil:', len(todo))
-        with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        with cf.ThreadPoolExecutor(max_workers=4) as ex:
             futs = {ex.submit(translate_language, g, miss, GoogleClient, 3, deadline): app
                     for app, (g, miss) in todo.items()}
             for fut in cf.as_completed(futs):
