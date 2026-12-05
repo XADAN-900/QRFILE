@@ -124,8 +124,8 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'AKIŞ QR • Alıcı "QR Kod Tara" ekranını açıp kamerayı bu koda tutsun. '
-                    'Kaçırılan kareler otomatik telafi edilir.',
+                    'Alıcı "Al" ekranını açıp kamerayı bu koda tutsun ve %100 olana kadar '
+                    'beklesin. Kaçan parçalar kendiliğinden tamamlanır.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 13),
                   ),

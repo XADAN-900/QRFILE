@@ -312,7 +312,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('QR Kod Tara'),
+        title: const Text('Al – QR Tara'),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         actions: [
@@ -383,7 +383,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'QR Mozaik okunuyor • ${_mos!.count}/${_mos!.total} QR',
+                                  'Çoklu QR okunuyor • ${_mos!.count}/${_mos!.total} QR',
                                   style: const TextStyle(
                                       color: Colors.white, fontWeight: FontWeight.w700),
                                 ),
@@ -419,7 +419,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'Akış QR alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}',
+                                        'Dosya alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}',
                                         style: const TextStyle(
                                             color: Colors.white, fontWeight: FontWeight.w700),
                                       ),

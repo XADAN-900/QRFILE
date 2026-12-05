@@ -7,6 +7,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
+import 'package:highlight/languages/all.dart' show allLanguages;
 import 'package:pdfx/pdfx.dart';
 import 'package:video_player/video_player.dart';
 
@@ -183,7 +184,7 @@ class _CodePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget view;
-    try {
+    if (allLanguages.containsKey(language)) {
       view = HighlightView(
         code,
         language: language,
@@ -191,7 +192,7 @@ class _CodePreview extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.4),
       );
-    } catch (_) {
+    } else {
       view = Padding(
         padding: const EdgeInsets.all(14),
         child: SelectableText(code,

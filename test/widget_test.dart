@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qrfile/core/base45.dart';
+import 'package:qrfile/core/file_types.dart';
 import 'package:qrfile/core/fountain.dart';
 import 'package:qrfile/core/mosaic.dart';
 import 'package:qrfile/core/payload.dart';
@@ -152,5 +153,14 @@ void main() {
     expect(hasCompleteSet(texts), isTrue);
     expect(col!.done, isTrue);
     expect(parsePayload(col.result()).data, raw);
+  });
+
+  test('Dosya türleri: bilinmeyen dahil her tür kabul', () {
+    expect(fileTypeOf('a.apk').category, FileCategory.executable);
+    expect(fileTypeOf('film.mkv').category, FileCategory.video);
+    expect(fileTypeOf('kod.py').category, FileCategory.code);
+    expect(fileTypeOf('dava.udf').label, contains('UYAP'));
+    expect(fileTypeOf('garip.xyz123').label, 'XYZ123 dosyası');
+    expect(fileTypeOf('uzantisiz').label, 'Dosya');
   });
 }

@@ -119,7 +119,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                   Icon(Icons.verified_rounded, color: Colors.green),
                   SizedBox(width: 10),
                   Expanded(
-                    child: Text('SHA-256 doğrulandı – dosya eksiksiz ve bozulmamış.',
+                    child: Text('Dosya eksiksiz ve sağlam geldi (SHA-256 ile doğrulandı).',
                         style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 ],
@@ -142,7 +142,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
             ),
           ],
           const SizedBox(height: 12),
-          InfoTable(rows: [
+          DetailsSection(rows: [
             ('Dosya adı', f.fileName),
             ('Tür', type.label),
             ('Boyut', formatBytes(f.data.length)),

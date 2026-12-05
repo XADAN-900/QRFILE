@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show Archive, ArchiveFile, ZipEncoder;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -53,12 +54,11 @@ class _AnalyzeResult {
 
 String _tooBigMessage(int original) {
   final hours = original / StreamSpeed.fast.effectiveBytesPerSecond / 3600;
-  return 'Bu dosya ${formatBytes(original)}. Akış QR ile en fazla '
+  return 'Dosya çok büyük: ${formatBytes(original)}. QRFILE ile en fazla '
       '${formatBytes(maxAnimatedFileSize)} gönderilebilir.\n\n'
-      'Sebep: alıcı telefon dosyanın tamamını bellekte birleştirmek zorunda ve bu boyut '
-      'en hızlı ayarda bile yaklaşık ${hours.toStringAsFixed(1)} saat kesintisiz '
-      'kamera tutmak demek. Dosya kesilmez veya eksik aktarılmaz; bu yüzden gönderim '
-      'başlatılmadı. Dosyayı küçültüp (ör. videoyu sıkıştırıp) tekrar deneyin.';
+      'Bu boyut, QR ile yaklaşık ${hours.toStringAsFixed(1)} saat sürerdi ve alıcı telefonun '
+      'belleğine sığmayabilirdi. Dosyayı küçültüp (ör. videoyu sıkıştırıp ya da '
+      'parçalara ayırıp) tekrar deneyin.';
 }
 
 _AnalyzeResult _analyze(_AnalyzeArgs a) {
@@ -104,6 +104,29 @@ _AnalyzeResult _analyze(_AnalyzeArgs a) {
 Uint8List _renderPng(_AnalyzeResult r) =>
     r.mosaic != null ? renderMosaicPng(r.mosaic!) : renderQrPng(r.qr!, scale: 10);
 
+/// Birden çok dosyayı tek bir ZIP paketinde birleştirir (aynı adlar numaralanır).
+Uint8List _zipFiles(List<(String, String)> files) {
+  final archive = Archive();
+  final used = <String>{};
+  for (final (path, name) in files) {
+    var n = sanitizeFileName(name);
+    if (used.contains(n)) {
+      final dot = n.lastIndexOf('.');
+      final base = dot > 0 ? n.substring(0, dot) : n;
+      final ext = dot > 0 ? n.substring(dot) : '';
+      var i = 2;
+      while (used.contains('$base ($i)$ext')) {
+        i++;
+      }
+      n = '$base ($i)$ext';
+    }
+    used.add(n);
+    final data = File(path).readAsBytesSync();
+    archive.addFile(ArchiveFile(n, data.length, data));
+  }
+  return Uint8List.fromList(ZipEncoder().encode(archive)!);
+}
+
 class SendScreen extends StatefulWidget {
   const SendScreen({super.key});
   @override
@@ -127,6 +150,7 @@ class _SendScreenState extends State<SendScreen> {
     try {
       final res = await FilePicker.platform.pickFiles(
         type: FileType.any,
+        allowMultiple: true,
         withData: false,
         onFileLoading: (s) {
           if (s == FilePickerStatus.picking && mounted) {
@@ -134,16 +158,40 @@ class _SendScreenState extends State<SendScreen> {
           }
         },
       );
-      if (res == null || res.files.isEmpty || res.files.first.path == null) {
+      final files = res?.files.where((f) => f.path != null).toList() ?? [];
+      if (files.isEmpty) {
         setState(() => _busy = false);
         return;
       }
-      final f = res.files.first;
-      setState(() {
-        _path = f.path;
-        _name = f.name;
-        _size = f.size;
-      });
+      if (files.length == 1) {
+        final f = files.first;
+        setState(() {
+          _path = f.path;
+          _name = f.name;
+          _size = f.size;
+        });
+      } else {
+        final total = files.fold<int>(0, (a, f) => a + f.size);
+        if (total > maxAnimatedFileSize) {
+          setState(() => _busy = false);
+          if (mounted) {
+            showError(context,
+                'Seçilen ${files.length} dosya toplam ${formatBytes(total)}. En fazla ${formatBytes(maxAnimatedFileSize)} gönderilebilir.');
+          }
+          return;
+        }
+        setState(() => _busyText = '${files.length} dosya tek pakette birleştiriliyor…');
+        final bytes = await compute(_zipFiles, [for (final f in files) (f.path!, f.name)]);
+        final dir = await getTemporaryDirectory();
+        final name = 'QRFILE_${files.length}_dosya.zip';
+        final out = File('${dir.path}/$name');
+        await out.writeAsBytes(bytes, flush: true);
+        setState(() {
+          _path = out.path;
+          _name = name;
+          _size = bytes.length;
+        });
+      }
       await _analyzeCurrent();
     } catch (e) {
       if (mounted) {
@@ -237,9 +285,10 @@ class _SendScreenState extends State<SendScreen> {
           if (_path == null && !_busy)
             EmptyHint(
               icon: Icons.upload_file_rounded,
-              title: 'Gönderilecek dosyayı seçin',
-              text: 'Her türlü dosya seçilebilir. Küçük dosyalar tek bir sabit QR koda '
-                  'yerleştirilir; büyük dosyalar otomatik olarak AKIŞ QR ile gönderilir.',
+              title: 'Göndermek istediğiniz dosyayı seçin',
+              text: 'Fotoğraf, video, müzik, belge, uygulama… her tür dosya olur. '
+                  'Birden fazla dosya seçerseniz tek pakette birleştirilir. '
+                  'İnternet gerekmez.',
             ),
           if (_name != null) ...[
             FileHeaderCard(name: _name!, size: _size ?? r?.originalSize ?? 0),
@@ -267,7 +316,7 @@ class _SendScreenState extends State<SendScreen> {
                     Row(children: [
                       Icon(Icons.block_rounded, color: cs.onErrorContainer),
                       const SizedBox(width: 8),
-                      Text('Gönderilemiyor',
+                      Text('Bu dosya gönderilemiyor',
                           style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
@@ -280,18 +329,12 @@ class _SendScreenState extends State<SendScreen> {
               ),
             ),
           if (r != null && r.mosaic != null && r.payload != null) ...[
-            Card(
-              color: cs.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  'Dosya tek QR\'a sığmadığı için parçalara bölündü ve '
-                  '${r.mosaic!.tiles.length} küçük QR TEK BİR GÖRSELDE birleştirildi (QR Mozaik). '
-                  'Alıcı "QR Kod Tara" ile görselin tamamını kadraja alsın; uygulama tüm '
-                  'QR\'ları bulup dosyayı kendisi birleştirir.',
-                  style: TextStyle(color: cs.onSecondaryContainer),
-                ),
-              ),
+            StatusBanner(
+              icon: Icons.grid_view_rounded,
+              color: Colors.green,
+              title: 'Hazır! Bu görseli alıcıya gösterin',
+              text: 'Dosyanız ${r.mosaic!.tiles.length} küçük QR\'dan oluşan tek bir görsele '
+                  'dönüştürüldü. Alıcı "Al" ekranında kamerayı görselin tamamına tutsun.',
             ),
             const SizedBox(height: 12),
             GestureDetector(
@@ -312,7 +355,7 @@ class _SendScreenState extends State<SendScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            InfoTable(rows: [
+            DetailsSection(rows: [
               ('Orijinal boyut', formatBytes(r.originalSize)),
               ('Aktarılacak veri', formatBytes(r.payload!.bytes.length)),
               ('Sıkıştırma', r.payload!.method.label),
@@ -328,7 +371,7 @@ class _SendScreenState extends State<SendScreen> {
                         MosaicScreen(mosaic: r.mosaic!, title: r.payload!.fileName)),
               ),
               icon: const Icon(Icons.fullscreen_rounded),
-              label: const Text('Tam Ekran Mozaik'),
+              label: const Text('Tam Ekran Göster'),
             ),
             const SizedBox(height: 10),
             Row(
@@ -363,7 +406,7 @@ class _SendScreenState extends State<SendScreen> {
                       Icon(Icons.motion_photos_on_rounded, color: cs.onPrimaryContainer),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('AKIŞ QR ile gönderilecek',
+                        child: Text('Hareketli QR ile gönderilecek',
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 16,
@@ -372,11 +415,10 @@ class _SendScreenState extends State<SendScreen> {
                     ]),
                     const SizedBox(height: 8),
                     Text(
-                      'Dosya tek bir sabit QR koda sığmadığı için QRFILE onu tek bir QR '
-                      'alanında, içeriği saniyede birkaç kez değişen bir akış olarak '
-                      'gösterecek. Alıcı "QR Kod Tara" ekranını açıp kamerayı koda tutar; '
-                      'kaçırılan kareler otomatik telafi edilir, sonunda SHA-256 ile '
-                      'doğrulanır. İnternet gerekmez.',
+                      'Dosyanız büyük olduğu için QR kod ekranda sürekli değişerek '
+                      'dosyayı parça parça aktaracak. Alıcı "Al" ekranında kamerayı QR\'a '
+                      'tutsun ve ilerleme %100 olana kadar beklesin. Kaçan parçalar '
+                      'kendiliğinden tamamlanır.',
                       style: TextStyle(color: cs.onPrimaryContainer),
                     ),
                     const SizedBox(height: 10),
@@ -394,7 +436,7 @@ class _SendScreenState extends State<SendScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            InfoTable(rows: [
+            DetailsSection(rows: [
               ('Orijinal boyut', formatBytes(r.originalSize)),
               ('Aktarılacak veri', formatBytes(r.payload!.bytes.length)),
               ('Sıkıştırma', r.payload!.method.label),
@@ -413,10 +455,18 @@ class _SendScreenState extends State<SendScreen> {
                 ),
               ),
               icon: const Icon(Icons.play_circle_fill_rounded),
-              label: const Text('Akış QR\'ı Başlat'),
+              label: const Text('Göndermeye Başla'),
             ),
           ],
           if (r != null && r.qr != null && r.payload != null) ...[
+            const StatusBanner(
+              icon: Icons.check_circle_rounded,
+              color: Colors.green,
+              title: 'Hazır! Bu QR kodu alıcıya gösterin',
+              text: 'Dosyanızın tamamı tek bir QR kodun içinde. Alıcı "Al" ekranında '
+                  'kamerayı koda tutması yeterli.',
+            ),
+            const SizedBox(height: 12),
             GestureDetector(
               onTap: () => Navigator.push(
                 context,
@@ -446,7 +496,7 @@ class _SendScreenState extends State<SendScreen> {
                   padding: const EdgeInsets.all(14),
                   child: Text(
                     'Dosya standart QR kapasitesini aştığı için 3 katmanlı RENKLİ QR '
-                    'oluşturuldu (yine tek kod). Alıcı, "QR Kod Tara" ekranındaki '
+                    'oluşturuldu (yine tek kod). Alıcı, "Al" ekranındaki '
                     '"Fotoğrafla Oku" seçeneğini kullanmalı.',
                     style: TextStyle(color: cs.onTertiaryContainer),
                   ),
@@ -454,7 +504,7 @@ class _SendScreenState extends State<SendScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            InfoTable(rows: [
+            DetailsSection(rows: [
               ('Orijinal boyut', formatBytes(r.originalSize)),
               ('QR içindeki veri', formatBytes(r.payload!.bytes.length)),
               ('Sıkıştırma', r.payload!.method.label),
@@ -477,7 +527,7 @@ class _SendScreenState extends State<SendScreen> {
                     builder: (_) => QrFullscreenScreen(qr: r.qr!, title: r.payload!.fileName)),
               ),
               icon: const Icon(Icons.fullscreen_rounded),
-              label: const Text('Tam Ekran QR'),
+              label: const Text('Tam Ekran Göster'),
             ),
             const SizedBox(height: 10),
             Row(

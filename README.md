@@ -1,8 +1,14 @@
 # QRFILE
 
-**İnternetsiz, tek QR kod ile dosya paylaşımı.** Wi-Fi, Bluetooth veya herhangi bir ağ
-kullanmadan; dosyanın *tamamı* tek bir QR kodun içine yerleştirilir, diğer cihaz kodu
-okutarak dosyayı eksiksiz geri oluşturur.
+**İnternetsiz QR ile dosya paylaşımı.** İnternet, Wi-Fi veya mobil veri olmadan; her tür
+dosya QR kod ile bir telefondan diğerine aktarılır ve SHA-256 ile doğrulanır. Uygulamanın
+internet izni bile yoktur.
+
+- Küçük dosyalar: tek QR kod
+- Orta boy dosyalar: tek görselde çoklu QR (mozaik)
+- Büyük dosyalar (100 MB'a kadar): hareketli QR (hız dosya boyutuna göre otomatik)
+- Birden fazla dosya seçilirse tek pakette (ZIP) birleştirilir
+- QRFILE olmayan her QR kod da okunur (bağlantı, Wi-Fi, metin, kişi…)
 
 ## APK indir
 
@@ -25,9 +31,9 @@ Standart QR'a sığmayan dosyalar için, kırmızı/yeşil/mavi kanallarına ü�
 yerleştirilmiş **tek bir renkli QR** üretilir (kapasite 3 katı). Alıcı “Renkli QR – Fotoğraf
 Çek” ile fotoğrafını çeker; uygulama renk kanallarını ayırıp her katmanı ayrı çözer.
 
-### Akış QR (büyük dosyalar)
+### Hareketli QR (büyük dosyalar)
 
-Sabit tek QR'a sığmayan her dosya (100 MB'a kadar, her tür) otomatik olarak **Akış QR**
+Sabit tek QR'a sığmayan her dosya (100 MB'a kadar, her tür) otomatik olarak **Hareketli QR**
 ile gönderilir: ekranda tek bir QR alanı vardır, içeriği saniyede 5–9 kez değişir.
 LT fountain kodlaması kullanıldığı için alıcı hangi kareleri kaçırırsa kaçırsın,
 yeterli sayıda kare gördüğünde dosyanın tamamını kurar; sonunda SHA-256 ile doğrular.

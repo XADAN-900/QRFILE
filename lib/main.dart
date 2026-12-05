@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'core/qr_engine.dart';
-import 'core/file_types.dart';
-import 'core/fountain.dart';
 import 'ui/history_screen.dart';
 import 'ui/scan_screen.dart';
 import 'ui/send_screen.dart';
@@ -57,6 +54,9 @@ class QrFileApp extends StatelessWidget {
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
+  void _go(BuildContext context, Widget page) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -93,68 +93,91 @@ class HomeScreen extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.5)),
                         SizedBox(height: 4),
-                        Text('İnternetsiz • Bluetooth\'suz • Tek QR kod',
-                            style: TextStyle(color: Colors.white70, fontSize: 13)),
+                        Text('İnternetsiz QR ile dosya paylaşımı',
+                            style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                        SizedBox(height: 2),
+                        Text('Her dosya türü • Tamamen çevrimdışı',
+                            style: TextStyle(color: Colors.white70, fontSize: 12)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            _HomeTile(
-              icon: Icons.upload_file_rounded,
-              title: 'Dosya Gönder',
-              subtitle: 'Dosya seç, tek QR koda dönüştür',
-              color: kBrand,
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const SendScreen())),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: _BigAction(
+                    icon: Icons.upload_rounded,
+                    title: 'Gönder',
+                    subtitle: 'Dosya seç,\nQR oluştur',
+                    color: kBrand,
+                    onTap: () => _go(context, const SendScreen()),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _BigAction(
+                    icon: Icons.qr_code_scanner_rounded,
+                    title: 'Al',
+                    subtitle: 'QR\'ı tara,\ndosyayı al',
+                    color: const Color(0xFF0891B2),
+                    onTap: () => _go(context, const ScanScreen()),
+                  ),
+                ),
+              ],
             ),
-            _HomeTile(
-              icon: Icons.qr_code_scanner_rounded,
-              title: 'QR Kod Tara',
-              subtitle: 'QR kodu okut, dosyayı al',
-              color: const Color(0xFF0891B2),
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const ScanScreen())),
-            ),
-            _HomeTile(
-              icon: Icons.history_rounded,
-              title: 'Aktarım Geçmişi',
-              subtitle: 'Gönderilen ve alınan dosyalar',
-              color: const Color(0xFF7C3AED),
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
-            ),
-            _HomeTile(
-              icon: Icons.settings_rounded,
-              title: 'Ayarlar',
-              subtitle: 'Hata düzeltme, renkli QR, sıkıştırma',
-              color: const Color(0xFF475569),
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded, color: cs.primary),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Sabit tek QR: ${formatBytes(maxStandardPayload)} (renkli '
-                        '${formatBytes(maxColorPayload)}), sıkıştırma sonrası. Daha büyük '
-                        'dosyalar (${formatBytes(maxAnimatedFileSize)}\'a kadar, her tür) '
-                        'otomatik olarak AKIŞ QR ile gönderilir: tek QR alanı, içerik '
-                        'sürekli değişir, kaçan kareler kendiliğinden telafi edilir.',
-                        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
-                      ),
+                    Text('Nasıl kullanılır?',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 12),
+                    const _Step(n: 1, text: 'Gönderen telefonda "Gönder"e dokunun ve dosyayı seçin. '
+                        'Birden fazla dosya da seçebilirsiniz.'),
+                    const _Step(n: 2, text: 'Ekranda çıkan QR kodu alıcıya gösterin.'),
+                    const _Step(n: 3, text: 'Alıcı telefonda "Al"a dokunup kamerayı QR koda tutun. '
+                        'Dosya kendiliğinden gelir ve doğrulanır.'),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Küçük dosyalar tek QR ile, büyük dosyalar hareketli QR ile gider. '
+                      'İnternet, Wi-Fi veya mobil veri gerekmez.',
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                     ),
+                    const SizedBox(height: 8),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.history_rounded),
+                    title: const Text('Aktarım Geçmişi'),
+                    subtitle: const Text('Gönderilen ve alınan dosyalar'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _go(context, const HistoryScreen()),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.settings_rounded),
+                    title: const Text('Ayarlar'),
+                    subtitle: const Text('QR ve sıkıştırma ayarları'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _go(context, const SettingsScreen()),
+                  ),
+                ],
               ),
             ),
           ],
@@ -164,13 +187,13 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _HomeTile extends StatelessWidget {
+class _BigAction extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
   final Color color;
   final VoidCallback onTap;
-  const _HomeTile({
+  const _BigAction({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -180,44 +203,54 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(icon, color: color, size: 30),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(subtitle,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded),
-              ],
-            ),
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: Colors.white, size: 40),
+              const SizedBox(height: 14),
+              Text(title,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  final int n;
+  final String text;
+  const _Step({required this.n, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: cs.primary,
+            child: Text('$n',
+                style: TextStyle(color: cs.onPrimary, fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text)),
+        ],
       ),
     );
   }

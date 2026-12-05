@@ -127,7 +127,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'Metin, kod, JSON, HTML gibi dosyalar 5–10 kat sıkışabildiği için '
                       'çok daha büyük olabilir. Fotoğraf, video, müzik, APK ve ZIP gibi '
                       'zaten sıkıştırılmış dosyalar küçülmez.\n\n'
-                      'Sabit tek QR\'a sığmayan dosyalar otomatik olarak AKIŞ QR ile '
+                      'Sabit tek QR\'a sığmayan dosyalar otomatik olarak HAREKETLİ QR ile '
                       'gönderilir: tek bir QR alanında içerik saniyede 5–9 kez değişir, '
                       'fountain kodlama sayesinde kaçırılan kareler sonraki karelerle '
                       'telafi edilir. Hız: Güvenli ≈ '

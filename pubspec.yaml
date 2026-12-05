@@ -23,6 +23,7 @@ dependencies:
   video_player: ^2.9.2
   audioplayers: ^6.1.0
   flutter_highlight: ^0.7.0
+  highlight: ^0.7.0
   wakelock_plus: ^1.2.8
   url_launcher: ^6.3.1
 

@@ -14,6 +14,12 @@ for a in additions:
     if a not in s:
         s = s.replace("<application", a + "\n    <application", 1)
 s = re.sub(r'android:label="[^"]*"', 'android:label="QRFILE"', s, count=1)
+# Tamamen internetsiz: INTERNET iznini birleştirilmiş manifestten kaldır.
+if "xmlns:tools" not in s:
+    s = s.replace("<manifest ", '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+rm = '<uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>'
+if rm not in s:
+    s = s.replace("<application", rm + "\n    <application", 1)
 man.write_text(s, encoding="utf-8")
 
 for name in ("settings.gradle", "settings.gradle.kts"):
