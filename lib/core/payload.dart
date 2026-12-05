@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive.dart' show BZip2Decoder, BZip2Encoder;
 import 'package:crypto/crypto.dart';
 
 /// Kullanıcıya gösterilecek, Türkçe mesajlı hata.
@@ -257,7 +257,7 @@ DecodedFile parsePayload(Uint8List payload) {
 /// erken durur ve null döner (dosyanın tamamı belleğe alınmaz).
 int? streamingDeflateSize(String path, int abortAbove) {
   final counter = _CountingSink();
-  final sink = ZLibEncoder(raw: true, level: 6).startChunkedConversion(counter);
+  final sink = ZLibCodec(raw: true, level: 6).encoder.startChunkedConversion(counter);
   final raf = File(path).openSync();
   try {
     final buf = Uint8List(1 << 20);
