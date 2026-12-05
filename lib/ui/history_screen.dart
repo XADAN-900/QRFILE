@@ -8,9 +8,18 @@ import '../core/payload.dart';
 import '../core/storage.dart';
 import 'receive_screen.dart';
 import 'widgets.dart';
+import '../l10n.dart';
+
+String _kindLabel(String k) => switch (k) {
+      'color' => tr('Renkli QR', 'Color QR'),
+      'mosaic' => tr('Çoklu QR görseli', 'Multi-QR image'),
+      'animated' => tr('Hareketli QR', 'Animated QR'),
+      'plain' => tr('Düz QR kod', 'Plain QR code'),
+      _ => tr('Tek QR', 'Single QR'),
+    };
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  HistoryScreen({super.key});
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
@@ -44,29 +53,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Gönderildi • ${_date(e.date)}'),
-              Text('Boyut: ${formatBytes(e.size)}'),
-              Text('QR verisi: ${formatBytes(e.payloadSize)}'),
-              Text('QR türü: ${e.kind == 'color' ? 'Renkli' : 'Standart'}'),
-              const SizedBox(height: 8),
+              Text(tr('Gönderildi • ${_date(e.date)}', 'Sent • ${_date(e.date)}')),
+              Text(tr('Boyut: ', 'Size: ') + formatBytes(e.size)),
+              Text(tr('QR verisi: ', 'QR data: ') + formatBytes(e.payloadSize)),
+              Text(tr('Yöntem: ', 'Method: ') + _kindLabel(e.kind)),
+              SizedBox(height: 8),
               SelectableText('SHA-256: ${e.sha256}',
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                  style: TextStyle(fontFamily: 'monospace', fontSize: 12)),
             ],
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Kapat', 'Close')))],
         ),
       );
       return;
     }
     final path = e.storedPath;
     if (path == null || !await File(path).exists()) {
-      if (mounted) showError(context, 'Dosya artık cihazda bulunmuyor.');
+      if (mounted) showError(context, tr('Dosya artık cihazda bulunmuyor.', 'The file is no longer on this device.'));
       return;
     }
     final data = await File(path).readAsBytes();
     final hash = sha256.convert(data).toString();
     if (hash != e.sha256) {
-      if (mounted) showError(context, 'Dosya değişmiş veya bozulmuş (SHA-256 eşleşmiyor).');
+      if (mounted) showError(context, tr('Dosya değişmiş veya bozulmuş (SHA-256 eşleşmiyor).', 'The file was changed or corrupted (SHA-256 mismatch).'));
       return;
     }
     if (!mounted) return;
@@ -92,13 +101,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Geçmişi temizle'),
-        content: const Text(
-            'Tüm aktarım geçmişi ve uygulama içinde saklanan alınmış dosya kopyaları silinecek. '
-            'Kaydettiğiniz dosyalar etkilenmez.'),
+        title: Text(tr('Geçmişi temizle', 'Clear history')),
+        content: Text(
+            tr('Tüm aktarım geçmişi ve uygulama içinde saklanan alınmış dosya kopyaları silinecek. '
+            'Kaydettiğiniz dosyalar etkilenmez.', 'All transfer history and the received file copies kept inside the app will be deleted. Files you saved are not affected.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Temizle')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Vazgeç', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Temizle', 'Clear'))),
         ],
       ),
     );
@@ -114,23 +123,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Aktarım Geçmişi'),
+        title: Text(tr('Aktarım Geçmişi', 'Transfer History')),
         actions: [
           if (items != null && items.isNotEmpty)
             IconButton(
-              tooltip: 'Geçmişi temizle',
+              tooltip: tr('Geçmişi temizle', 'Clear history'),
               onPressed: _clear,
-              icon: const Icon(Icons.delete_sweep_rounded),
+              icon: Icon(Icons.delete_sweep_rounded),
             ),
         ],
       ),
       body: items == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : items.isEmpty
-              ? const EmptyHint(
+              ? EmptyHint(
                   icon: Icons.history_rounded,
-                  title: 'Henüz aktarım yok',
-                  text: 'Gönderdiğiniz ve aldığınız dosyalar burada listelenir.',
+                  title: tr('Henüz aktarım yok', 'No transfers yet'),
+                  text: tr('Gönderdiğiniz ve aldığınız dosyalar burada listelenir.', 'Files you send and receive are listed here.'),
                 )
               : ListView.builder(
                   padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + MediaQuery.of(context).padding.bottom),
@@ -142,7 +151,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       direction: DismissDirection.endToStart,
                       background: Container(
                         alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 24),
+                        padding: EdgeInsets.only(right: 24),
                         color: cs.errorContainer,
                         child: Icon(Icons.delete_rounded, color: cs.onErrorContainer),
                       ),
@@ -163,7 +172,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           ),
                           title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
-                              '${e.sent ? 'Gönderildi' : 'Alındı'} • ${formatBytes(e.size)} • ${_date(e.date)}'),
+                              '${e.sent ? tr('Gönderildi', 'Sent') : tr('Alındı', 'Received')} • ${formatBytes(e.size)} • ${_date(e.date)}'),
                           trailing: Icon(fileTypeOf(e.name).icon),
                         ),
                       ),

@@ -12,6 +12,7 @@ import 'package:pdfx/pdfx.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/file_types.dart';
+import '../l10n.dart';
 
 const int _maxTextPreview = 200000;
 
@@ -19,7 +20,7 @@ class FilePreview extends StatelessWidget {
   final String name;
   final Uint8List data;
   final String? path;
-  const FilePreview({super.key, required this.name, required this.data, this.path});
+  FilePreview({super.key, required this.name, required this.data, this.path});
 
   @override
   Widget build(BuildContext context) {
@@ -34,23 +35,23 @@ class FilePreview extends StatelessWidget {
       case FileCategory.code:
         return _CodePreview(code: _decodeText(data), language: t.highlightLanguage!);
       case FileCategory.audio:
-        return path == null ? const _Waiting() : _AudioPreview(path: path!);
+        return path == null ? _Waiting() : _AudioPreview(path: path!);
       case FileCategory.video:
-        return path == null ? const _Waiting() : _VideoPreview(path: path!);
+        return path == null ? _Waiting() : _VideoPreview(path: path!);
       case FileCategory.archive:
         return _ZipPreview(data: data);
       case FileCategory.executable:
-        return const _InfoBox(
+        return _InfoBox(
           icon: Icons.gpp_maybe_rounded,
-          text: 'Güvenlik nedeniyle çalıştırılabilir dosyaların önizlemesi yapılmaz '
-              've otomatik olarak açılmaz.',
+          text: tr('Güvenlik nedeniyle çalıştırılabilir dosyaların önizlemesi yapılmaz '
+              've otomatik olarak açılmaz.', 'For safety, executable files are not previewed and never opened automatically.'),
         );
       case FileCategory.document:
       case FileCategory.other:
         return _InfoBox(
           icon: t.icon,
-          text: 'Bu dosya türü için uygulama içi önizleme yok. Dosyayı kaydedebilir '
-              'veya "Paylaş / Başka Uygulamada Aç" ile uygun bir uygulamada açabilirsiniz.',
+          text: tr('Bu dosya türü için uygulama içi önizleme yok. Dosyayı kaydedebilir '
+              'veya "Paylaş / Başka Uygulamada Aç" ile uygun bir uygulamada açabilirsiniz.', 'No in-app preview for this file type. You can save it or open it in a suitable app with "Share / Open in Another App".'),
         );
     }
   }
@@ -59,32 +60,32 @@ class FilePreview extends StatelessWidget {
 String _decodeText(Uint8List data) {
   final s = utf8.decode(data, allowMalformed: true);
   if (s.length > _maxTextPreview) {
-    return '${s.substring(0, _maxTextPreview)}\n\n… (önizleme kısaltıldı, dosyanın tamamı kaydedilir)';
+    return tr('${s.substring(0, _maxTextPreview)}\n\n… (önizleme kısaltıldı, dosyanın tamamı kaydedilir)', '${s.substring(0, _maxTextPreview)}\n\n… (preview shortened, the full file will be saved)');
   }
   return s;
 }
 
 class _Waiting extends StatelessWidget {
-  const _Waiting();
+  _Waiting();
   @override
   Widget build(BuildContext context) =>
-      const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+      Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
 }
 
 class _InfoBox extends StatelessWidget {
   final IconData icon;
   final String text;
-  const _InfoBox({required this.icon, required this.text});
+  _InfoBox({required this.icon, required this.text});
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         child: Row(
           children: [
             Icon(icon, color: cs.primary, size: 32),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(child: Text(text)),
           ],
         ),
@@ -95,7 +96,7 @@ class _InfoBox extends StatelessWidget {
 
 class _ImagePreview extends StatelessWidget {
   final Uint8List data;
-  const _ImagePreview({required this.data});
+  _ImagePreview({required this.data});
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -116,14 +117,14 @@ class _ImagePreview extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Container(
           color: Colors.black12,
-          constraints: const BoxConstraints(maxHeight: 360),
+          constraints: BoxConstraints(maxHeight: 360),
           child: InteractiveViewer(
             maxScale: 6,
             child: Image.memory(
               data,
               fit: BoxFit.contain,
               errorBuilder: (_, __, ___) =>
-                  const _InfoBox(icon: Icons.broken_image_rounded, text: 'Görsel çözülemedi.'),
+                  _InfoBox(icon: Icons.broken_image_rounded, text: tr('Görsel çözülemedi.', 'Image could not be decoded.')),
             ),
           ),
         ),
@@ -134,7 +135,7 @@ class _ImagePreview extends StatelessWidget {
 
 class _PdfPreview extends StatefulWidget {
   final Uint8List data;
-  const _PdfPreview({required this.data});
+  _PdfPreview({required this.data});
   @override
   State<_PdfPreview> createState() => _PdfPreviewState();
 }
@@ -164,13 +165,13 @@ class _PdfPreviewState extends State<_PdfPreview> {
 
 class _TextPreview extends StatelessWidget {
   final String text;
-  const _TextPreview({required this.text});
+  _TextPreview({required this.text});
   @override
   Widget build(BuildContext context) {
     return Card(
       child: Container(
-        constraints: const BoxConstraints(maxHeight: 420),
-        padding: const EdgeInsets.all(14),
+        constraints: BoxConstraints(maxHeight: 420),
+        padding: EdgeInsets.all(14),
         child: SingleChildScrollView(child: SelectableText(text)),
       ),
     );
@@ -180,7 +181,7 @@ class _TextPreview extends StatelessWidget {
 class _CodePreview extends StatelessWidget {
   final String code;
   final String language;
-  const _CodePreview({required this.code, required this.language});
+  _CodePreview({required this.code, required this.language});
   @override
   Widget build(BuildContext context) {
     Widget view;
@@ -189,21 +190,21 @@ class _CodePreview extends StatelessWidget {
         code,
         language: language,
         theme: atomOneDarkTheme,
-        padding: const EdgeInsets.all(14),
-        textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.4),
+        padding: EdgeInsets.all(14),
+        textStyle: TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.4),
       );
     } else {
       view = Padding(
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.all(14),
         child: SelectableText(code,
-            style: const TextStyle(fontFamily: 'monospace', color: Colors.white)),
+            style: TextStyle(fontFamily: 'monospace', color: Colors.white)),
       );
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        color: const Color(0xFF282C34),
-        constraints: const BoxConstraints(maxHeight: 460),
+        color: Color(0xFF282C34),
+        constraints: BoxConstraints(maxHeight: 460),
         child: SingleChildScrollView(
           child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: view),
         ),
@@ -214,25 +215,25 @@ class _CodePreview extends StatelessWidget {
 
 class _ZipPreview extends StatelessWidget {
   final Uint8List data;
-  const _ZipPreview({required this.data});
+  _ZipPreview({required this.data});
   @override
   Widget build(BuildContext context) {
     List<ArchiveFile> files;
     try {
       files = ZipDecoder().decodeBytes(data).files.where((f) => f.isFile).toList();
     } catch (_) {
-      return const _InfoBox(icon: Icons.folder_zip_rounded, text: 'ZIP içeriği okunamadı.');
+      return _InfoBox(icon: Icons.folder_zip_rounded, text: tr('ZIP içeriği okunamadı.', 'ZIP contents could not be read.'));
     }
     if (files.isEmpty) {
-      return const _InfoBox(icon: Icons.folder_zip_rounded, text: 'Arşiv boş.');
+      return _InfoBox(icon: Icons.folder_zip_rounded, text: tr('Arşiv boş.', 'The archive is empty.'));
     }
     return Card(
       child: Container(
-        constraints: const BoxConstraints(maxHeight: 360),
+        constraints: BoxConstraints(maxHeight: 360),
         child: ListView.separated(
           shrinkWrap: true,
           itemCount: files.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
+          separatorBuilder: (_, __) => Divider(height: 1),
           itemBuilder: (_, i) {
             final f = files[i];
             return ListTile(
@@ -250,7 +251,7 @@ class _ZipPreview extends StatelessWidget {
 
 class _AudioPreview extends StatefulWidget {
   final String path;
-  const _AudioPreview({required this.path});
+  _AudioPreview({required this.path});
   @override
   State<_AudioPreview> createState() => _AudioPreviewState();
 }
@@ -291,7 +292,7 @@ class _AudioPreviewState extends State<_AudioPreview> {
     final max = _dur.inMilliseconds.toDouble();
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(12),
         child: Row(
           children: [
             IconButton.filled(
@@ -316,7 +317,7 @@ class _AudioPreviewState extends State<_AudioPreview> {
 
 class _VideoPreview extends StatefulWidget {
   final String path;
-  const _VideoPreview({required this.path});
+  _VideoPreview({required this.path});
   @override
   State<_VideoPreview> createState() => _VideoPreviewState();
 }
@@ -331,7 +332,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
     _c.initialize().then((_) {
       if (mounted) setState(() {});
     }).catchError((Object e) {
-      if (mounted) setState(() => _error = 'Video oynatılamadı.');
+      if (mounted) setState(() => _error = tr('Video oynatılamadı.', 'Video could not be played.'));
     });
     _c.addListener(() {
       if (mounted) setState(() {});
@@ -347,7 +348,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
   @override
   Widget build(BuildContext context) {
     if (_error != null) return _InfoBox(icon: Icons.movie_rounded, text: _error!);
-    if (!_c.value.isInitialized) return const _Waiting();
+    if (!_c.value.isInitialized) return _Waiting();
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Column(
@@ -364,7 +365,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
               ),
               IconButton(
                 onPressed: () => _c.seekTo(Duration.zero),
-                icon: const Icon(Icons.replay_rounded),
+                icon: Icon(Icons.replay_rounded),
               ),
             ],
           ),

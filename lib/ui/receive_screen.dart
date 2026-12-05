@@ -7,12 +7,13 @@ import '../core/payload.dart';
 import '../core/storage.dart';
 import 'preview.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 class ReceiveScreen extends StatefulWidget {
   final DecodedFile file;
   final bool fromHistory;
   final String? storedPath;
-  const ReceiveScreen({super.key, required this.file, required this.fromHistory, this.storedPath});
+  ReceiveScreen({super.key, required this.file, required this.fromHistory, this.storedPath});
 
   @override
   State<ReceiveScreen> createState() => _ReceiveScreenState();
@@ -52,18 +53,18 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     final f = widget.file;
     final type = fileTypeOf(f.fileName);
     if (type.category == FileCategory.executable) {
-      final ok = await _confirmExecutable('kaydetmek');
+      final ok = await _confirmExecutable(tr('kaydetmek', 'save it'));
       if (ok != true) return;
     }
     try {
       final out = await FilePicker.platform.saveFile(
-        dialogTitle: 'Dosyayı kaydet',
+        dialogTitle: tr('Dosyayı kaydet', 'Save file'),
         fileName: f.fileName,
         bytes: f.data,
       );
-      if (out != null && mounted) showInfo(context, 'Kaydedildi: ${f.fileName}');
+      if (out != null && mounted) showInfo(context, tr('Kaydedildi: ${f.fileName}', 'Saved: ${f.fileName}'));
     } catch (e) {
-      if (mounted) showError(context, 'Kaydedilemedi: $e');
+      if (mounted) showError(context, tr('Kaydedilemedi: $e', 'Could not save: $e'));
     }
   }
 
@@ -72,28 +73,28 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     if (path == null) return;
     final type = fileTypeOf(widget.file.fileName);
     if (type.category == FileCategory.executable) {
-      final ok = await _confirmExecutable('başka bir uygulamaya göndermek');
+      final ok = await _confirmExecutable(tr('başka bir uygulamaya göndermek', 'send it to another app'));
       if (ok != true) return;
     }
     try {
       await Share.shareXFiles([XFile(path)]);
     } catch (e) {
-      if (mounted) showError(context, 'Paylaşılamadı: $e');
+      if (mounted) showError(context, tr('Paylaşılamadı: $e', 'Could not share: $e'));
     }
   }
 
   Future<bool?> _confirmExecutable(String action) => showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_rounded),
-          title: const Text('Çalıştırılabilir dosya'),
+          icon: Icon(Icons.warning_amber_rounded),
+          title: Text(tr('Çalıştırılabilir dosya', 'Executable file')),
           content: Text(
-              '"${widget.file.fileName}" bir program/kurulum dosyası. QRFILE bu dosyayı '
+              tr('"${widget.file.fileName}" bir program/kurulum dosyası. QRFILE bu dosyayı '
               'asla otomatik çalıştırmaz veya kurmaz. Kaynağına güveniyorsanız $action '
-              'için onaylayın.'),
+              'için onaylayın.', '"${widget.file.fileName}" is a program/installer file. QRFILE never runs or installs it automatically. If you trust its source, confirm to $action.')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Onayla')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Vazgeç', 'Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Onayla', 'Confirm'))),
           ],
         ),
       );
@@ -104,22 +105,22 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     final cs = Theme.of(context).colorScheme;
     final type = fileTypeOf(f.fileName);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.fromHistory ? 'Alınan Dosya' : 'Dosya Alındı')),
+      appBar: AppBar(title: Text(widget.fromHistory ? tr('Alınan Dosya', 'Received File') : tr('Dosya Alındı', 'File Received'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + MediaQuery.of(context).padding.bottom),
         children: [
           FileHeaderCard(name: f.fileName, size: f.data.length),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Card(
             color: Colors.green.withValues(alpha: 0.15),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(14),
               child: Row(
                 children: [
                   Icon(Icons.verified_rounded, color: Colors.green),
                   SizedBox(width: 10),
                   Expanded(
-                    child: Text('Dosya eksiksiz ve sağlam geldi (SHA-256 ile doğrulandı).',
+                    child: Text(tr('Dosya eksiksiz ve sağlam geldi (SHA-256 ile doğrulandı).', 'The file arrived complete and intact (verified with SHA-256).'),
                         style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 ],
@@ -127,44 +128,44 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
             ),
           ),
           if (type.category == FileCategory.executable) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Card(
               color: cs.errorContainer,
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: EdgeInsets.all(14),
                 child: Text(
-                  'Bu çalıştırılabilir bir dosya (${extensionOf(f.fileName).toUpperCase()}). '
+                  tr('Bu çalıştırılabilir bir dosya (${extensionOf(f.fileName).toUpperCase()}). '
                   'Otomatik olarak çalıştırılmadı veya kurulmadı. Yalnızca güvendiğiniz '
-                  'kaynaklardan gelen dosyaları açın.',
+                  'kaynaklardan gelen dosyaları açın.', 'This is an executable file (${extensionOf(f.fileName).toUpperCase()}). It was not run or installed automatically. Only open files from sources you trust.'),
                   style: TextStyle(color: cs.onErrorContainer),
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           DetailsSection(rows: [
-            ('Dosya adı', f.fileName),
-            ('Tür', type.label),
-            ('Boyut', formatBytes(f.data.length)),
-            ('QR verisi', formatBytes(f.payloadSize)),
-            ('Sıkıştırma', f.method.label),
+            (tr('Dosya adı', 'File name'), f.fileName),
+            (tr('Tür', 'Type'), type.label),
+            (tr('Boyut', 'Size'), formatBytes(f.data.length)),
+            (tr('QR verisi', 'QR data'), formatBytes(f.payloadSize)),
+            (tr('Sıkıştırma', 'Compression'), f.method.label),
             ('SHA-256', f.sha256Hex),
           ]),
-          const SizedBox(height: 16),
-          Text('Önizleme', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          SizedBox(height: 16),
+          Text(tr('Önizleme', 'Preview'), style: Theme.of(context).textTheme.titleMedium),
+          SizedBox(height: 8),
           FilePreview(name: f.fileName, data: f.data, path: _storedPath),
-          const SizedBox(height: 20),
+          SizedBox(height: 20),
           FilledButton.icon(
             onPressed: _save,
-            icon: const Icon(Icons.save_alt_rounded),
-            label: const Text('Konum Seçip Kaydet'),
+            icon: Icon(Icons.save_alt_rounded),
+            label: Text(tr('Konum Seçip Kaydet', 'Save to a Location')),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _storedPath == null ? null : _share,
-            icon: const Icon(Icons.share_rounded),
-            label: const Text('Paylaş / Başka Uygulamada Aç'),
+            icon: Icon(Icons.share_rounded),
+            label: Text(tr('Paylaş / Başka Uygulamada Aç', 'Share / Open in Another App')),
           ),
         ],
       ),

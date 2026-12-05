@@ -160,7 +160,7 @@ void main() {
     expect(fileTypeOf('film.mkv').category, FileCategory.video);
     expect(fileTypeOf('kod.py').category, FileCategory.code);
     expect(fileTypeOf('dava.udf').label, contains('UYAP'));
-    expect(fileTypeOf('garip.xyz123').label, 'XYZ123 dosyası');
-    expect(fileTypeOf('uzantisiz').label, 'Dosya');
+    expect(fileTypeOf('garip.xyz123').label, contains('XYZ123'));
+    expect(fileTypeOf('uzantisiz').label, isNotEmpty);
   });
 }

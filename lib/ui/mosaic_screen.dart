@@ -4,11 +4,12 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/mosaic.dart';
 import 'qr_view.dart';
+import '../l10n.dart';
 
 /// Mozaikteki tüm QR'ları tek bir görsel olarak ızgarada gösterir.
 class MosaicView extends StatelessWidget {
   final MosaicSet mosaic;
-  const MosaicView({super.key, required this.mosaic});
+  MosaicView({super.key, required this.mosaic});
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +25,7 @@ class MosaicView extends StatelessWidget {
                   Expanded(
                     child: r * mosaic.cols + c < mosaic.tiles.length
                         ? QrView(qr: mosaic.tiles[r * mosaic.cols + c])
-                        : const AspectRatio(aspectRatio: 1),
+                        : AspectRatio(aspectRatio: 1),
                   ),
               ],
             ),
@@ -37,7 +38,7 @@ class MosaicView extends StatelessWidget {
 class MosaicScreen extends StatefulWidget {
   final MosaicSet mosaic;
   final String title;
-  const MosaicScreen({super.key, required this.mosaic, required this.title});
+  MosaicScreen({super.key, required this.mosaic, required this.title});
 
   @override
   State<MosaicScreen> createState() => _MosaicScreenState();
@@ -70,7 +71,7 @@ class _MosaicScreenState extends State<MosaicScreen> {
                 maxScale: 6,
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: 56),
+                    padding: EdgeInsets.only(bottom: 56),
                     child: MosaicView(mosaic: widget.mosaic),
                   ),
                 ),
@@ -81,8 +82,8 @@ class _MosaicScreenState extends State<MosaicScreen> {
               left: 4,
               child: IconButton.filledTonal(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close_rounded),
-                tooltip: 'Kapat',
+                icon: Icon(Icons.close_rounded),
+                tooltip: tr('Kapat', 'Close'),
               ),
             ),
             Positioned(
@@ -93,12 +94,12 @@ class _MosaicScreenState extends State<MosaicScreen> {
                 color: Colors.black.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(14),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Text(
-                    '${widget.title} • ${widget.mosaic.tiles.length} QR tek görselde. '
-                    'Alıcı tüm görseli kadraja alsın; ekran parlaklığını artırın.',
+                    tr('${widget.title} • ${widget.mosaic.tiles.length} QR tek görselde. '
+                    'Alıcı tüm görseli kadraja alsın; ekran parlaklığını artırın.', '${widget.title} • ${widget.mosaic.tiles.length} QR codes in one image. The receiver should fit the whole image in the camera; turn up the screen brightness.'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                    style: TextStyle(color: Colors.white, fontSize: 12),
                   ),
                 ),
               ),

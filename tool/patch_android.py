@@ -20,7 +20,21 @@ if "xmlns:tools" not in s:
 rm = '<uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>'
 if rm not in s:
     s = s.replace("<application", rm + "\n    <application", 1)
+# Sürükle-bırak (super_drag_and_drop) için içerik sağlayıcı
+prov = ('<provider android:name="com.superlist.super_native_extensions.DataProvider" '
+        'android:authorities="com.qrfile.qrfile.SuperClipboardDataProvider" '
+        'android:exported="true" android:grantUriPermissions="true" />')
+if "SuperClipboardDataProvider" not in s:
+    s = s.replace("</application>", "    " + prov + "\n    </application>", 1)
 man.write_text(s, encoding="utf-8")
+
+for name in ("app/build.gradle", "app/build.gradle.kts"):
+    f = root / name
+    if f.exists():
+        t = f.read_text(encoding="utf-8")
+        t = re.sub(r"minSdk(Version)?\s*=?\s*flutter\.minSdkVersion", "minSdk = 23", t)
+        f.write_text(t, encoding="utf-8")
+        print(name, "minSdk 23" if "minSdk = 23" in t else "minSdk NOT patched")
 
 for name in ("settings.gradle", "settings.gradle.kts"):
     f = root / name

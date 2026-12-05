@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/file_types.dart';
 import '../core/storage.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 enum PlainKind { url, wifi, email, phone, sms, geo, contact, text }
 
@@ -21,7 +22,7 @@ class _Parsed {
   final List<(String, String)> fields;
   final Uri? action;
   final String? actionLabel;
-  const _Parsed(this.kind, this.title, this.icon, this.fields, [this.action, this.actionLabel]);
+  _Parsed(this.kind, this.title, this.icon, this.fields, [this.action, this.actionLabel]);
 }
 
 String _wifiField(String s, String key) {
@@ -33,50 +34,50 @@ _Parsed _parse(String t) {
   final lower = t.toLowerCase();
   if (lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('www.')) {
     final uri = Uri.tryParse(lower.startsWith('www.') ? 'https://$t' : t);
-    return _Parsed(PlainKind.url, 'Bağlantı', Icons.link_rounded, [('Adres', t)], uri,
-        'Bağlantıyı Aç');
+    return _Parsed(PlainKind.url, tr('Bağlantı', 'Link'), Icons.link_rounded, [('Adres', t)], uri,
+        tr('Bağlantıyı Aç', 'Open Link'));
   }
   if (lower.startsWith('wifi:')) {
     final body = t.substring(5);
     final ssid = _wifiField(body, 'S');
     final pass = _wifiField(body, 'P');
     final type = _wifiField(body, 'T');
-    return _Parsed(PlainKind.wifi, 'Wi-Fi Ağı', Icons.wifi_rounded, [
-      ('Ağ adı', ssid),
-      ('Şifre', pass.isEmpty ? '(yok)' : pass),
-      ('Güvenlik', type.isEmpty ? 'Açık' : type),
+    return _Parsed(PlainKind.wifi, tr('Wi-Fi Ağı', 'Wi-Fi Network'), Icons.wifi_rounded, [
+      (tr('Ağ adı', 'Network name'), ssid),
+      (tr('Şifre', 'Password'), pass.isEmpty ? '(yok)' : pass),
+      (tr('Güvenlik', 'Security'), type.isEmpty ? tr('Açık', 'Open') : type),
     ]);
   }
   if (lower.startsWith('mailto:') || lower.startsWith('matmsg:')) {
-    return _Parsed(PlainKind.email, 'E-posta', Icons.email_rounded, [('İçerik', t)],
-        Uri.tryParse(lower.startsWith('mailto:') ? t : 'mailto:'), 'E-posta Uygulamasında Aç');
+    return _Parsed(PlainKind.email, tr('E-posta', 'Email'), Icons.email_rounded, [(tr('İçerik', 'Content'), t)],
+        Uri.tryParse(lower.startsWith('mailto:') ? t : 'mailto:'), tr('E-posta Uygulamasında Aç', 'Open in Email App'));
   }
   if (lower.startsWith('tel:')) {
-    return _Parsed(PlainKind.phone, 'Telefon Numarası', Icons.phone_rounded,
-        [('Numara', t.substring(4))], Uri.tryParse(t), 'Ara');
+    return _Parsed(PlainKind.phone, tr('Telefon Numarası', 'Phone Number'), Icons.phone_rounded,
+        [(tr('Numara', 'Number'), t.substring(4))], Uri.tryParse(t), tr('Ara', 'Call'));
   }
   if (lower.startsWith('smsto:') || lower.startsWith('sms:')) {
     final parts = t.split(':');
     final num = parts.length > 1 ? parts[1] : '';
     final msg = parts.length > 2 ? parts.sublist(2).join(':') : '';
-    return _Parsed(PlainKind.sms, 'SMS', Icons.sms_rounded, [('Numara', num), ('Mesaj', msg)],
+    return _Parsed(PlainKind.sms, tr('SMS', 'SMS'), Icons.sms_rounded, [(tr('Numara', 'Number'), num), (tr('Mesaj', 'Message'), msg)],
         Uri(scheme: 'sms', path: num, queryParameters: msg.isEmpty ? null : {'body': msg}),
-        'Mesaj Uygulamasında Aç');
+        tr('Mesaj Uygulamasında Aç', 'Open in Messages'));
   }
   if (lower.startsWith('geo:')) {
-    return _Parsed(PlainKind.geo, 'Konum', Icons.place_rounded, [('Koordinat', t.substring(4))],
-        Uri.tryParse(t), 'Haritada Aç');
+    return _Parsed(PlainKind.geo, tr('Konum', 'Location'), Icons.place_rounded, [('Koordinat', t.substring(4))],
+        Uri.tryParse(t), tr('Haritada Aç', 'Open in Maps'));
   }
   if (lower.startsWith('begin:vcard') || lower.startsWith('mecard:')) {
-    return _Parsed(PlainKind.contact, 'Kişi Kartı', Icons.contact_page_rounded, [('İçerik', t)]);
+    return _Parsed(PlainKind.contact, tr('Kişi Kartı', 'Contact Card'), Icons.contact_page_rounded, [(tr('İçerik', 'Content'), t)]);
   }
-  return _Parsed(PlainKind.text, 'Metin', Icons.notes_rounded, [('İçerik', t)]);
+  return _Parsed(PlainKind.text, tr('Metin', 'Text'), Icons.notes_rounded, [(tr('İçerik', 'Content'), t)]);
 }
 
 /// QRFILE olmayan her QR kodun içeriğini gösterir.
 class PlainQrScreen extends StatefulWidget {
   final String text;
-  const PlainQrScreen({super.key, required this.text});
+  PlainQrScreen({super.key, required this.text});
 
   @override
   State<PlainQrScreen> createState() => _PlainQrScreenState();
@@ -126,33 +127,33 @@ class _PlainQrScreenState extends State<PlainQrScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(_p.actionLabel ?? 'Aç'),
-        content: Text('Şu adres açılacak:\n\n$uri\n\nKaynağına güveniyor musunuz?'),
+        title: Text(_p.actionLabel ?? tr('Aç', 'Open')),
+        content: Text(tr('Şu adres açılacak:\n\n$uri\n\nKaynağına güveniyor musunuz?', 'This address will be opened:\n\n$uri\n\nDo you trust its source?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Aç')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Vazgeç', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Aç', 'Open'))),
         ],
       ),
     );
     if (ok != true) return;
     try {
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched && mounted) showError(context, 'Açacak uygulama bulunamadı.');
+      if (!launched && mounted) showError(context, tr('Açacak uygulama bulunamadı.', 'No app found to open it.'));
     } catch (_) {
-      if (mounted) showError(context, 'Açılamadı.');
+      if (mounted) showError(context, tr('Açılamadı.', 'Could not open.'));
     }
   }
 
   Future<void> _save() async {
     try {
       final out = await FilePicker.platform.saveFile(
-        dialogTitle: 'QR içeriğini kaydet',
+        dialogTitle: tr('QR içeriğini kaydet', 'Save QR content'),
         fileName: _fileName,
         bytes: _bytes,
       );
-      if (out != null && mounted) showInfo(context, 'Kaydedildi: $_fileName');
+      if (out != null && mounted) showInfo(context, tr('Kaydedildi: $_fileName', 'Saved: $_fileName'));
     } catch (e) {
-      if (mounted) showError(context, 'Kaydedilemedi: $e');
+      if (mounted) showError(context, tr('Kaydedilemedi: $e', 'Could not save: $e'));
     }
   }
 
@@ -161,13 +162,13 @@ class _PlainQrScreenState extends State<PlainQrScreen> {
     final cs = Theme.of(context).colorScheme;
     final bottom = MediaQuery.of(context).padding.bottom;
     return Scaffold(
-      appBar: AppBar(title: const Text('QR Kod Okundu')),
+      appBar: AppBar(title: Text(tr('QR Kod Okundu', 'QR Code Scanned'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + bottom),
         children: [
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.all(16),
               child: Row(
                 children: [
                   Container(
@@ -179,14 +180,14 @@ class _PlainQrScreenState extends State<PlainQrScreen> {
                     ),
                     child: Icon(_p.icon, color: cs.primary, size: 28),
                   ),
-                  const SizedBox(width: 14),
+                  SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(_p.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-                        Text('${formatBytes(_bytes.length)} • ${widget.text.length} karakter',
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                        Text('${formatBytes(_bytes.length)} • ${widget.text.length} ${tr('karakter', 'characters')}',
                             style: TextStyle(color: cs.onSurfaceVariant)),
                       ],
                     ),
@@ -195,11 +196,11 @@ class _PlainQrScreenState extends State<PlainQrScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           for (final (k, v) in _p.fields)
             Card(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                padding: EdgeInsets.fromLTRB(16, 12, 8, 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -208,31 +209,31 @@ class _PlainQrScreenState extends State<PlainQrScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(k, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-                          const SizedBox(height: 4),
-                          SelectableText(v, style: const TextStyle(fontSize: 16)),
+                          SizedBox(height: 4),
+                          SelectableText(v, style: TextStyle(fontSize: 16)),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Kopyala',
+                      tooltip: tr('Kopyala', 'Copy'),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: v));
-                        showInfo(context, '$k kopyalandı.');
+                        showInfo(context, tr('$k kopyalandı.', '$k copied.'));
                       },
-                      icon: const Icon(Icons.copy_rounded),
+                      icon: Icon(Icons.copy_rounded),
                     ),
                   ],
                 ),
               ),
             ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           if (_p.action != null) ...[
             FilledButton.icon(
               onPressed: _open,
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: Text(_p.actionLabel ?? 'Aç'),
+              icon: Icon(Icons.open_in_new_rounded),
+              label: Text(_p.actionLabel ?? tr('Aç', 'Open')),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
           ],
           Row(
             children: [
@@ -240,32 +241,32 @@ class _PlainQrScreenState extends State<PlainQrScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: widget.text));
-                    showInfo(context, 'İçerik kopyalandı.');
+                    showInfo(context, tr('İçerik kopyalandı.', 'Content copied.'));
                   },
-                  icon: const Icon(Icons.copy_all_rounded),
-                  label: const Text('Kopyala'),
+                  icon: Icon(Icons.copy_all_rounded),
+                  label: Text(tr('Kopyala', 'Copy')),
                 ),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => Share.share(widget.text),
-                  icon: const Icon(Icons.share_rounded),
-                  label: const Text('Paylaş'),
+                  icon: Icon(Icons.share_rounded),
+                  label: Text(tr('Paylaş', 'Share')),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _save,
-            icon: const Icon(Icons.save_alt_rounded),
-            label: Text('Dosya Olarak Kaydet (.${_fileName.split('.').last})'),
+            icon: Icon(Icons.save_alt_rounded),
+            label: Text(tr('Dosya Olarak Kaydet', 'Save as File') + ' (.${_fileName.split('.').last})'),
           ),
           if (_storedPath != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text('Aktarım geçmişine eklendi.',
+              padding: EdgeInsets.only(top: 10),
+              child: Text(tr('Aktarım geçmişine eklendi.', 'Added to transfer history.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
             ),

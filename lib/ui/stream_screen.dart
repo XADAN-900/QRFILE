@@ -10,13 +10,14 @@ import '../core/file_types.dart';
 import '../core/fountain.dart';
 import '../core/qr_engine.dart';
 import 'qr_view.dart';
+import '../l10n.dart';
 
 /// Akış QR gönderim ekranı: tek QR alanı, içerik sürekli değişir.
 class StreamSendScreen extends StatefulWidget {
   final Uint8List payload;
   final String fileName;
   final int originalSize;
-  const StreamSendScreen({
+  StreamSendScreen({
     super.key,
     required this.payload,
     required this.fileName,
@@ -84,76 +85,76 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
+              padding: EdgeInsets.fromLTRB(4, 4, 12, 0),
               child: Row(
                 children: [
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded, color: Colors.black87),
-                    tooltip: 'Kapat',
+                    icon: Icon(Icons.close_rounded, color: Colors.black87),
+                    tooltip: tr('Kapat', 'Close'),
                   ),
                   Expanded(
                     child: Text(
                       widget.fileName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Colors.black87, fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                   ),
                   Text(formatBytes(widget.originalSize),
-                      style: const TextStyle(color: Colors.black54)),
+                      style: TextStyle(color: Colors.black54)),
                 ],
               ),
             ),
             Expanded(
               child: Center(
                 child: _frame == null
-                    ? const CircularProgressIndicator()
+                    ? CircularProgressIndicator()
                     : SizedBox(width: qrSide, height: qrSide, child: QrView(qr: _frame!)),
               ),
             ),
             Container(
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              margin: EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E1B4B),
+                color: Color(0xFF1E1B4B),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Alıcı "Al" ekranını açıp kamerayı bu koda tutsun ve %100 olana kadar '
-                    'beklesin. Kaçan parçalar kendiliğinden tamamlanır.',
+                  Text(
+                    tr('Alıcı "Al" ekranını açıp kamerayı bu koda tutsun ve %100 olana kadar '
+                    'beklesin. Kaçan parçalar kendiliğinden tamamlanır.', 'The receiver opens the "Receive" screen, points the camera at this code and waits until 100%. Missed pieces are filled in automatically.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Text(
-                    'Kare ${_seed} • ${_enc.k} blok • Tur ${round.toStringAsFixed(1)} • '
-                    'Tahmini süre ≈ ${formatDuration(est)}',
+                    tr('Kare ${_seed} • ${_enc.k} blok • Tur ${round.toStringAsFixed(1)} • '
+                    'Tahmini süre ≈ ${formatDuration(est)}', 'Frame ${_seed} • ${_enc.k} blocks • Round ${round.toStringAsFixed(1)} • Estimated time ≈ ${formatDuration(est)}'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   if (_frame != null)
                     Text(
                       textAlign: TextAlign.center,
-                      'QR sürümü ${_frame!.version} • ${_speed.fps} kare/sn • '
-                      '${_speed.blockSize} bayt/kare',
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      tr('QR sürümü ${_frame!.version} • ${_speed.fps} kare/sn • '
+                      '${_speed.blockSize} bayt/kare', 'QR version ${_frame!.version} • ${_speed.fps} frames/s • ${_speed.blockSize} bytes/frame'),
+                      style: TextStyle(color: Colors.white54, fontSize: 11),
                     ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Flexible(
                         child: Text(
-                          'Hız: otomatik (${_speed.label}, dosya boyutuna göre)',
-                          style: const TextStyle(color: Color(0xFF22D3EE), fontSize: 12),
+                          tr('Hız: otomatik (${_speed.label}, dosya boyutuna göre)', 'Speed: automatic (${_speed.label}, based on file size)'),
+                          style: TextStyle(color: Color(0xFF22D3EE), fontSize: 12),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       IconButton.filled(
                         onPressed: () {
                           setState(() => _paused = !_paused);
@@ -164,7 +165,7 @@ class _StreamSendScreenState extends State<StreamSendScreen> {
                           }
                         },
                         icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-                        tooltip: _paused ? 'Devam' : 'Duraklat',
+                        tooltip: _paused ? tr('Devam', 'Resume') : tr('Duraklat', 'Pause'),
                       ),
                     ],
                   ),

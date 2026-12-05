@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/qr_engine.dart';
+import '../l10n.dart';
 
 const int kQuietZone = 4;
 
@@ -9,7 +10,7 @@ const int kQuietZone = 4;
 class QrView extends StatelessWidget {
   final QrMatrixSet qr;
   final double? size;
-  const QrView({super.key, required this.qr, this.size});
+  QrView({super.key, required this.qr, this.size});
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +64,7 @@ class _QrPainter extends CustomPainter {
 class QrFullscreenScreen extends StatefulWidget {
   final QrMatrixSet qr;
   final String title;
-  const QrFullscreenScreen({super.key, required this.qr, required this.title});
+  QrFullscreenScreen({super.key, required this.qr, required this.title});
 
   @override
   State<QrFullscreenScreen> createState() => _QrFullscreenScreenState();
@@ -99,7 +100,7 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
                 transformationController: _tc,
                 minScale: 0.5,
                 maxScale: 8,
-                boundaryMargin: const EdgeInsets.all(400),
+                boundaryMargin: EdgeInsets.all(400),
                 child: Center(
                   child: SizedBox(
                     width: w * _scale,
@@ -114,8 +115,8 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
               left: 4,
               child: IconButton.filledTonal(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close_rounded),
-                tooltip: 'Kapat',
+                icon: Icon(Icons.close_rounded),
+                tooltip: tr('Kapat', 'Close'),
               ),
             ),
             Positioned(
@@ -126,7 +127,7 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
                 color: Colors.black.withValues(alpha: 0.75),
                 borderRadius: BorderRadius.circular(18),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+                  padding: EdgeInsets.fromLTRB(16, 10, 8, 6),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -134,17 +135,17 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
                         widget.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                       ),
                       Text(
                         widget.qr.kind == QrKind.color
-                            ? 'Renkli QR • Alıcı "Fotoğrafla Oku" ile taramalı'
-                            : 'Ekran parlaklığını artırın ve telefonu sabit tutun',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            ? tr('Renkli QR • Alıcı "Fotoğrafla Oku" ile taramalı', 'Color QR • The receiver must use "Read from Photo"')
+                            : tr('Ekran parlaklığını artırın ve telefonu sabit tutun', 'Turn up the brightness and hold the phone steady'),
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.zoom_out_rounded, color: Colors.white70),
+                          Icon(Icons.zoom_out_rounded, color: Colors.white70),
                           Expanded(
                             child: Slider(
                               value: _scale,
@@ -153,15 +154,15 @@ class _QrFullscreenScreenState extends State<QrFullscreenScreen> {
                               onChanged: (v) => setState(() => _scale = v),
                             ),
                           ),
-                          const Icon(Icons.zoom_in_rounded, color: Colors.white70),
+                          Icon(Icons.zoom_in_rounded, color: Colors.white70),
                           IconButton(
                             onPressed: () => setState(() {
                               _scale = 1.0;
                               _tc.value = Matrix4.identity();
                             }),
-                            icon: const Icon(Icons.center_focus_strong_rounded,
+                            icon: Icon(Icons.center_focus_strong_rounded,
                                 color: Colors.white),
-                            tooltip: 'Sığdır',
+                            tooltip: tr('Sığdır', 'Fit'),
                           ),
                         ],
                       ),

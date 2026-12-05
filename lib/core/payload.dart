@@ -5,10 +5,16 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart' show BZip2Decoder, BZip2Encoder;
 import 'package:crypto/crypto.dart';
 
+import '../l10n.dart';
+
 /// Kullanıcıya gösterilecek, Türkçe mesajlı hata.
 class QrFileException implements Exception {
-  final String message;
-  const QrFileException(this.message);
+  final String turkish;
+  final String? english;
+  const QrFileException(this.turkish, [this.english]);
+
+  /// Cihaz diline göre mesaj (ana izolatta okunduğunda doğru dili verir).
+  String get message => tr(turkish, english ?? turkish);
   @override
   String toString() => message;
 }
@@ -17,8 +23,8 @@ enum CompressionMethod { none, deflate, bzip2 }
 
 extension CompressionMethodLabel on CompressionMethod {
   String get label => switch (this) {
-        CompressionMethod.none => 'Sıkıştırmasız',
-        CompressionMethod.deflate => 'Deflate (seviye 9)',
+        CompressionMethod.none => tr('Sıkıştırmasız', 'None'),
+        CompressionMethod.deflate => tr('Deflate (seviye 9)', 'Deflate (level 9)'),
         CompressionMethod.bzip2 => 'BZip2',
       };
 }
@@ -107,7 +113,7 @@ class _Reader {
   int pos = 0;
   _Reader(this.d);
   int byte() {
-    if (pos >= d.length) throw const QrFileException('QR verisi eksik veya bozuk.');
+    if (pos >= d.length) throw const QrFileException('QR verisi eksik veya bozuk.', 'QR data is incomplete or corrupted.');
     return d[pos++];
   }
 
@@ -119,14 +125,14 @@ class _Reader {
       result |= (b & 0x7F) << shift;
       if (b & 0x80 == 0) break;
       shift += 7;
-      if (shift > 35) throw const QrFileException('QR verisi bozuk (boyut alanı).');
+      if (shift > 35) throw const QrFileException('QR verisi bozuk (boyut alanı).', 'QR data corrupted (size field).');
     }
     return result;
   }
 
   Uint8List take(int n) {
     if (n < 0 || pos + n > d.length) {
-      throw const QrFileException('QR verisi eksik veya bozuk.');
+      throw const QrFileException('QR verisi eksik veya bozuk.', 'QR data is incomplete or corrupted.');
     }
     final r = Uint8List.sublistView(d, pos, pos + n);
     pos += n;
@@ -192,21 +198,21 @@ EncodedPayload buildPayload(String fileName, Uint8List raw, {bool compress = tru
 DecodedFile parsePayload(Uint8List payload) {
   final r = _Reader(payload);
   if (r.byte() != _magic0 || r.byte() != _magic1) {
-    throw const QrFileException('Bu bir QRFILE kodu değil.');
+    throw const QrFileException('Bu bir QRFILE kodu değil.', 'This is not a QRFILE code.');
   }
   final ver = r.byte();
   if (ver != _formatVersion) {
-    throw QrFileException('Desteklenmeyen QRFILE sürümü ($ver). Uygulamayı güncelleyin.');
+    throw QrFileException('Desteklenmeyen QRFILE sürümü ($ver). Uygulamayı güncelleyin.', 'Unsupported QRFILE version ($ver). Please update the app.');
   }
   final mIndex = r.byte();
   if (mIndex >= CompressionMethod.values.length) {
-    throw const QrFileException('Bilinmeyen sıkıştırma yöntemi. Veri bozuk.');
+    throw const QrFileException('Bilinmeyen sıkıştırma yöntemi. Veri bozuk.', 'Unknown compression method. Data corrupted.');
   }
   final method = CompressionMethod.values[mIndex];
   final originalSize = r.varint();
   final dataLen = r.varint();
   if (originalSize > maxDecodedSize) {
-    throw const QrFileException('Bildirilen dosya boyutu güvenli sınırın üzerinde. Reddedildi.');
+    throw const QrFileException('Bildirilen dosya boyutu güvenli sınırın üzerinde. Reddedildi.', 'Declared file size exceeds the safe limit. Rejected.');
   }
   final expected = r.take(32);
   final nameLen = r.byte();
@@ -214,14 +220,14 @@ DecodedFile parsePayload(Uint8List payload) {
   final data = r.take(dataLen);
   // Kalan baytlar yalnızca sıfır dolgusu olabilir.
   for (var i = r.pos; i < payload.length; i++) {
-    if (payload[i] != 0) throw const QrFileException('QR verisi bozuk (beklenmeyen veri).');
+    if (payload[i] != 0) throw const QrFileException('QR verisi bozuk (beklenmeyen veri).', 'QR data corrupted (unexpected data).');
   }
 
   String name;
   try {
     name = sanitizeFileName(utf8.decode(nameRaw));
   } catch (_) {
-    throw const QrFileException('Dosya adı bozuk.');
+    throw const QrFileException('Dosya adı bozuk.', 'File name is corrupted.');
   }
 
   Uint8List out;
@@ -232,15 +238,15 @@ DecodedFile parsePayload(Uint8List payload) {
       CompressionMethod.bzip2 => unbzip2Bytes(data),
     };
   } catch (_) {
-    throw const QrFileException('Veri açılamadı. QR kod bozuk okunmuş olabilir.');
+    throw const QrFileException('Veri açılamadı. QR kod bozuk okunmuş olabilir.', 'Data could not be unpacked. The QR code may have been misread.');
   }
   if (out.length != originalSize) {
-    throw const QrFileException('Dosya boyutu eşleşmiyor. Veri bozuk, kaydedilmedi.');
+    throw const QrFileException('Dosya boyutu eşleşmiyor. Veri bozuk, kaydedilmedi.', 'File size mismatch. Data corrupted, not saved.');
   }
   final actual = sha256.convert(out).bytes;
   for (var i = 0; i < 32; i++) {
     if (actual[i] != expected[i]) {
-      throw const QrFileException('SHA-256 doğrulaması başarısız! Dosya bozuk, kaydedilmedi.');
+      throw const QrFileException('SHA-256 doğrulaması başarısız! Dosya bozuk, kaydedilmedi.', 'SHA-256 verification failed! File corrupted, not saved.');
     }
   }
   return DecodedFile(

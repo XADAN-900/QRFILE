@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 /// Dosya kategorisi (önizleme türünü belirler). Her dosya türü kabul edilir;
 /// tanınmayan türler "Dosya" olarak gönderilir/alınır.
 enum FileCategory { image, pdf, text, code, audio, video, archive, executable, document, other }
@@ -264,24 +266,207 @@ const Map<String, _T> _types = {
   'shp': (FileCategory.other, 'Harita katmanı (SHP)', Icons.map_rounded),
 };
 
+const Map<String, String> _enLabels = {
+  '3B baskı (3MF)': '3D print (3MF)',
+  '3B model (FBX)': '3D model (FBX)',
+  '3B model (GLB)': '3D model (GLB)',
+  '3B model (OBJ)': '3D model (OBJ)',
+  '3B model (STL)': '3D model (STL)',
+  '3B model (glTF)': '3D model (glTF)',
+  '3B yazıcı G-code': '3D printer G-code',
+  '3GP video': '3GP video',
+  '7Z arşivi': '7Z archive',
+  'AAC ses': 'AAC audio',
+  'AIFF ses': 'AIFF audio',
+  'AMR ses kaydı': 'AMR voice recording',
+  'APE ses': 'APE audio',
+  'ARJ arşivi': 'ARJ archive',
+  'AVCHD video': 'AVCHD video',
+  'AVI video': 'AVI video',
+  'AVIF görsel': 'AVIF image',
+  'Access veritabanı': 'Access database',
+  'Altyazı (ASS)': 'Subtitle (ASS)',
+  'Altyazı (SRT)': 'Subtitle (SRT)',
+  'Altyazı (SSA)': 'Subtitle (SSA)',
+  'Altyazı (SUB)': 'Subtitle (SUB)',
+  'Altyazı (VTT)': 'Subtitle (VTT)',
+  'Android paket (AAB)': 'Android bundle (AAB)',
+  'Android uygulaması (APK)': 'Android app (APK)',
+  'Android uygulaması (APKM)': 'Android app (APKM)',
+  'Android uygulaması (APKS)': 'Android app (APKS)',
+  'Android uygulaması (XAPK)': 'Android app (XAPK)',
+  'AutoCAD çizimi': 'AutoCAD drawing',
+  'BMP görsel': 'BMP image',
+  'BZ2 arşivi': 'BZ2 archive',
+  'Bilgi dosyası': 'Info file',
+  'Blender sahnesi': 'Blender scene',
+  'CAB arşivi': 'CAB archive',
+  'CAD modeli (STEP)': 'CAD model (STEP)',
+  'CAD çizimi (DXF)': 'CAD drawing (DXF)',
+  'CSV tablo': 'CSV table',
+  'Canon RAW': 'Canon RAW',
+  'CorelDRAW dosyası': 'CorelDRAW file',
+  'DNG RAW': 'DNG RAW',
+  'DOS programı': 'DOS program',
+  'DVD video': 'DVD video',
+  'Debian paketi': 'Debian package',
+  'Disk görüntüsü': 'Disk image',
+  'Disk görüntüsü (ISO)': 'Disk image (ISO)',
+  'DjVu belgesi': 'DjVu document',
+  'E-kitap (EPUB)': 'E-book (EPUB)',
+  'E-kitap (FB2)': 'E-book (FB2)',
+  'E-kitap (MOBI)': 'E-book (MOBI)',
+  'E-posta iletisi': 'Email message',
+  'EPS vektör': 'EPS vector',
+  'Ekran koruyucu (program)': 'Screensaver (program)',
+  'Excel tablosu': 'Excel spreadsheet',
+  'Excel tablosu (makrolu)': 'Excel spreadsheet (macros)',
+  'FLAC ses': 'FLAC audio',
+  'FLV video': 'FLV video',
+  'Figma dosyası': 'Figma file',
+  'Flash dosyası': 'Flash file',
+  'GIF animasyon': 'GIF animation',
+  'GIMP dosyası': 'GIMP file',
+  'GPS rotası': 'GPS route',
+  'GZ arşivi': 'GZ archive',
+  'Geçici dosya': 'Temporary file',
+  'HEIC fotoğraf': 'HEIC photo',
+  'HEIF fotoğraf': 'HEIF photo',
+  'Hangul belgesi': 'Hangul document',
+  'Harita (GeoJSON)': 'Map (GeoJSON)',
+  'Harita (KML)': 'Map (KML)',
+  'Harita katmanı (SHP)': 'Map layer (SHP)',
+  'Illustrator dosyası': 'Illustrator file',
+  'JPEG fotoğraf': 'JPEG photo',
+  'JPG fotoğraf': 'JPG photo',
+  'Java programı (JAR)': 'Java program (JAR)',
+  'Jupyter defteri': 'Jupyter notebook',
+  'Kayıt dosyası': 'Log file',
+  'Keynote sunusu': 'Keynote presentation',
+  'Kindle e-kitap': 'Kindle e-book',
+  'Kişi kartı': 'Contact card',
+  'Kısayol': 'Shortcut',
+  'LZ arşivi': 'LZ archive',
+  'Linux kitaplığı': 'Linux library',
+  'Linux kurulumu': 'Linux installer',
+  'Linux programı': 'Linux program',
+  'M4A ses': 'M4A audio',
+  'M4V video': 'M4V video',
+  'MIDI müzik': 'MIDI music',
+  'MKV video': 'MKV video',
+  'MOV video': 'MOV video',
+  'MP3 ses': 'MP3 audio',
+  'MP4 video': 'MP4 video',
+  'MPEG video': 'MPEG video',
+  'Metin belgesi': 'Text document',
+  'Metin dosyası': 'Text file',
+  'Nikon RAW': 'Nikon RAW',
+  'Numbers tablosu': 'Numbers spreadsheet',
+  'OGG ses': 'OGG audio',
+  'Olympus RAW': 'Olympus RAW',
+  'OneNote defteri': 'OneNote notebook',
+  'OpenDocument metin': 'OpenDocument text',
+  'OpenDocument sunu': 'OpenDocument presentation',
+  'OpenDocument tablo': 'OpenDocument spreadsheet',
+  'Opus ses / sesli mesaj': 'Opus audio / voice message',
+  'Ortam değişkenleri': 'Environment variables',
+  'Outlook iletisi': 'Outlook message',
+  'Oyun dosyası': 'Game file',
+  'Oyun kaydı': 'Game save',
+  'PDF belgesi': 'PDF document',
+  'PGP anahtarı': 'PGP key',
+  'PNG görsel': 'PNG image',
+  'Pages belgesi': 'Pages document',
+  'Panasonic RAW': 'Panasonic RAW',
+  'Parquet veri': 'Parquet data',
+  'Photoshop dosyası': 'Photoshop file',
+  'PowerPoint gösterisi': 'PowerPoint show',
+  'PowerPoint sunusu': 'PowerPoint presentation',
+  'Project dosyası': 'Project file',
+  'Publisher belgesi': 'Publisher document',
+  'QGIS projesi': 'QGIS project',
+  'RAR arşivi': 'RAR archive',
+  'RAW fotoğraf': 'RAW photo',
+  'RPM paketi': 'RPM package',
+  'SQLite veritabanı': 'SQLite database',
+  'Sanal disk': 'Virtual disk',
+  'Sertifika': 'Certificate',
+  'Sertifika paketi': 'Certificate bundle',
+  'Sertifika/anahtar (PEM)': 'Certificate/key (PEM)',
+  'Ses kaydı': 'Voice recording',
+  'Simge (ICO)': 'Icon (ICO)',
+  'Sistem dosyası': 'System file',
+  'Sketch tasarımı': 'Sketch design',
+  'SketchUp modeli': 'SketchUp model',
+  'Sony RAW': 'Sony RAW',
+  'TAR arşivi': 'TAR archive',
+  'TGZ arşivi': 'TGZ archive',
+  'TIFF görsel': 'TIFF image',
+  'TSV tablo': 'TSV table',
+  'Takvim etkinliği': 'Calendar event',
+  'Torrent dosyası': 'Torrent file',
+  'TypeScript kod dosyası': 'TypeScript source file',
+  'UYAP belgesi (UDF)': 'UYAP document (UDF)',
+  'VBScript': 'VBScript',
+  'Veri dosyası': 'Data file',
+  'Veritabanı': 'Database',
+  'Visio çizimi': 'Visio drawing',
+  'WAV ses': 'WAV audio',
+  'WBMP görsel': 'WBMP image',
+  'WEBM video': 'WEBM video',
+  'WEBP görsel': 'WEBP image',
+  'WMA ses': 'WMA audio',
+  'WMV video': 'WMV video',
+  'Web yazı tipi': 'Web font',
+  'Windows kitaplığı': 'Windows library',
+  'Windows komut dosyası': 'Windows batch file',
+  'Windows kurulumu (MSI)': 'Windows installer (MSI)',
+  'Windows kurulumu (MSIX)': 'Windows installer (MSIX)',
+  'Windows programı (EXE)': 'Windows program (EXE)',
+  'Windows uygulaması': 'Windows app',
+  'Word belgesi': 'Word document',
+  'Word şablonu': 'Word template',
+  'WordPerfect belgesi': 'WordPerfect document',
+  'XPS belgesi': 'XPS document',
+  'XZ arşivi': 'XZ archive',
+  'Yazı tipi (OTF)': 'Font (OTF)',
+  'Yazı tipi (TTF)': 'Font (TTF)',
+  'Yedek dosyası': 'Backup file',
+  'ZIP arşivi': 'ZIP archive',
+  'Zengin metin (RTF)': 'Rich text (RTF)',
+  'Zil sesi': 'Ringtone',
+  'Zstandard arşivi': 'Zstandard archive',
+  'iOS uygulaması': 'iOS app',
+  'macOS disk görüntüsü': 'macOS disk image',
+  'macOS kurulumu': 'macOS installer',
+  'macOS uygulaması': 'macOS app',
+  'Çizgi roman (CBR)': 'Comic book (CBR)',
+  'Çizgi roman (CBZ)': 'Comic book (CBZ)',
+  'İkili dosya (BIN)': 'Binary file (BIN)',
+  'İnternet kısayolu': 'Internet shortcut',
+  'Şifreli dosya (GPG)': 'Encrypted file (GPG)',
+};
+
+String _lbl(String turkish) => tr(turkish, _enLabels[turkish] ?? turkish);
+
 FileTypeInfo fileTypeOf(String name) {
   final ext = extensionOf(name);
   final t = _types[ext];
   if (_code.containsKey(ext) && (t == null || t.$1 == FileCategory.code)) {
-    final label = t?.$2 ?? '${ext.toUpperCase()} kod dosyası';
+    final label = t != null ? _lbl(t.$2) : tr('${ext.toUpperCase()} kod dosyası', '${ext.toUpperCase()} source file');
     return FileTypeInfo(FileCategory.code, label, Icons.code_rounded, _code[ext]);
   }
-  if (t != null) return FileTypeInfo(t.$1, t.$2, t.$3);
+  if (t != null) return FileTypeInfo(t.$1, _lbl(t.$2), t.$3);
   if (_code.containsKey(ext)) {
     return FileTypeInfo(
-        FileCategory.code, '${ext.toUpperCase()} kod dosyası', Icons.code_rounded, _code[ext]);
+        FileCategory.code, tr('${ext.toUpperCase()} kod dosyası', '${ext.toUpperCase()} source file'), Icons.code_rounded, _code[ext]);
   }
   final lower = name.toLowerCase();
   if (lower == 'dockerfile' || lower == 'makefile' || lower == 'readme' || lower == 'license') {
-    return const FileTypeInfo(FileCategory.text, 'Metin dosyası', Icons.article_rounded);
+    return FileTypeInfo(FileCategory.text, tr('Metin dosyası', 'Text file'), Icons.article_rounded);
   }
   return FileTypeInfo(FileCategory.other,
-      ext.isEmpty ? 'Dosya' : '${ext.toUpperCase()} dosyası', Icons.insert_drive_file_rounded);
+      ext.isEmpty ? tr('Dosya', 'File') : tr('${ext.toUpperCase()} dosyası', '${ext.toUpperCase()} file'), Icons.insert_drive_file_rounded);
 }
 
 String formatBytes(int bytes) {
@@ -294,5 +479,5 @@ String formatBytes(int bytes) {
     i++;
   }
   final s = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(v >= 10 ? 1 : 2);
-  return '${s.replaceAll('.', ',')} ${units[i]}';
+  return '${isTurkish ? s.replaceAll('.', ',') : s} ${units[i]}';
 }

@@ -20,21 +20,23 @@ import '../core/qr_engine.dart';
 import 'plain_qr_screen.dart';
 import 'receive_screen.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 class ScanScreen extends StatefulWidget {
-  const ScanScreen({super.key});
+  ScanScreen({super.key});
   @override
   State<ScanScreen> createState() => _ScanScreenState();
 }
 
 class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   final MobileScannerController _c = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
+    formats: [BarcodeFormat.qrCode],
     detectionSpeed: DetectionSpeed.unrestricted,
-    cameraResolution: const Size(1920, 1080),
+    cameraResolution: Size(1280, 720),
   );
   bool _handling = false;
   bool _torch = false;
+  double _zoom = 0;
   String? _busyText;
   DateTime _lastHint = DateTime.fromMillisecondsSinceEpoch(0);
   FountainDecoder? _dec;
@@ -97,7 +99,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         continue;
       }
       if (isColorLayerText(raw)) {
-        _hint('Bu renkli bir QRFILE kodu. Aşağıdan "Fotoğrafla Oku" seçin.');
+        _hint(tr('Bu renkli bir QRFILE kodu. Aşağıdan "Fotoğrafla Oku" seçin.', 'This is a color QRFILE code. Choose "Read from Photo" below.'));
         continue;
       }
       if (raw.trim().startsWith('QFS')) {
@@ -183,7 +185,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       await _processPayload(assemblePayload(texts));
     } catch (e) {
       if (!mounted) return;
-      await _showFailure(e is QrFileException ? e.message : 'Okuma hatası: $e');
+      await _showFailure(e is QrFileException ? e.message : tr('Okuma hatası: $e', 'Read error: $e'));
     }
   }
 
@@ -197,10 +199,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.error_outline_rounded),
-        title: const Text('Dosya alınamadı'),
+        icon: Icon(Icons.error_outline_rounded),
+        title: Text(tr('Dosya alınamadı', 'File could not be received')),
         content: Text(msg),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Tamam', 'OK')))],
       ),
     );
     _safeStart();
@@ -209,7 +211,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   Future<void> _processPayload(Uint8List payload) async {
     setState(() {
       _handling = true;
-      _busyText = 'Dosya yeniden oluşturuluyor ve SHA-256 doğrulanıyor…';
+      _busyText = tr('Dosya yeniden oluşturuluyor ve SHA-256 doğrulanıyor…', 'Rebuilding the file and verifying SHA-256…');
     });
     await _safeStop();
     try {
@@ -221,7 +223,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       );
     } catch (e) {
       if (!mounted) return;
-      await _showFailure(e is QrFileException ? e.message : 'Okuma hatası: $e');
+      await _showFailure(e is QrFileException ? e.message : tr('Okuma hatası: $e', 'Read error: $e'));
     }
   }
 
@@ -239,11 +241,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _safeStart();
         return;
       }
-      setState(() => _busyText = 'Görsel çözümleniyor…');
+      setState(() => _busyText = tr('Görsel çözümleniyor…', 'Analyzing image…'));
       final bytes = await x.readAsBytes();
       final found = <String>{...await _mlkit(x.path)};
       if (!hasCompleteSet(found)) {
-        if (mounted) setState(() => _busyText = 'Renk katmanları ayrıştırılıyor…');
+        if (mounted) setState(() => _busyText = tr('Renk katmanları ayrıştırılıyor…', 'Separating color layers…'));
         final pngs = await compute(splitChannelPngs, bytes);
         final dir = await getTemporaryDirectory();
         for (var i = 0; i < pngs.length && !hasCompleteSet(found); i++) {
@@ -256,7 +258,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         }
       }
       if (!hasCompleteSet(found)) {
-        if (mounted) setState(() => _busyText = 'Ayrıntılı çözümleme yapılıyor…');
+        if (mounted) setState(() => _busyText = tr('Ayrıntılı çözümleme yapılıyor…', 'Running detailed analysis…'));
         found.addAll(await compute(decodeQrImage, bytes));
       }
       final texts = found.toList();
@@ -269,13 +271,15 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       }
       if (texts.isNotEmpty && texts.every(isMosaicTile)) {
         throw QrFileException(
-            'Mozaikteki ${_mos?.total ?? '?'} QR\'dan ${_mos?.count ?? 0} tanesi okunabildi. '
-            'Canlı taramada kamerayı görselin üzerinde gezdirerek eksikleri tamamlayabilirsiniz.');
+            tr('Mozaikteki ${_mos?.total ?? 0} QR\'dan ${_mos?.count ?? 0} tanesi okunabildi. '
+                'Canlı taramada kamerayı görselin üzerinde gezdirerek eksikleri tamamlayabilirsiniz.',
+                'Only ${_mos?.count ?? 0} of ${_mos?.total ?? 0} QR codes in the image could be read. '
+                'Move the camera slowly over the image in live scan to complete the rest.'));
       }
       if (texts.isEmpty) {
-        throw const QrFileException(
-            'Görselde okunabilir QR kod bulunamadı. QR kodu kadraja tam alın, '
-            'parlama olmasın, net ve yakından çekin.');
+        throw QrFileException(
+            tr('Görselde okunabilir QR kod bulunamadı. QR kodu kadraja tam alın, '
+            'parlama olmasın, net ve yakından çekin.', 'No readable QR code found in the image. Fit the whole QR code in the frame, avoid glare, and take a sharp, close photo.'));
       }
       await _process(texts);
     } catch (e) {
@@ -284,7 +288,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _handling = false;
         _busyText = null;
       });
-      showError(context, e is QrFileException ? e.message : 'Hata: $e');
+      showError(context, e is QrFileException ? e.message : tr('Hata: $e', 'Error: $e'));
       _safeStart();
     }
   }
@@ -293,18 +297,18 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     try {
       final cap = await _c.analyzeImage(path);
       return [
-        for (final b in cap?.barcodes ?? const <Barcode>[])
+        for (final b in cap?.barcodes ?? <Barcode>[])
           if (b.rawValue != null) b.rawValue!
       ];
     } catch (_) {
-      return const [];
+      return [];
     }
   }
 
   Widget _overlayCard({required Widget child}) => Material(
         color: Colors.black.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(18),
-        child: Padding(padding: const EdgeInsets.all(14), child: child),
+        child: Padding(padding: EdgeInsets.all(14), child: child),
       );
 
   @override
@@ -312,12 +316,12 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('Al – QR Tara'),
+        title: Text(tr('Al – QR Tara', 'Receive – Scan QR')),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-            tooltip: 'Fener',
+            tooltip: tr('Fener', 'Flashlight'),
             onPressed: () async {
               try {
                 await _c.toggleTorch();
@@ -344,14 +348,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                           onDetect: _onDetect,
                           errorBuilder: (context, error, child) => Center(
                             child: Padding(
-                              padding: const EdgeInsets.all(24),
+                              padding: EdgeInsets.all(24),
                               child: Text(
                                 error.errorCode == MobileScannerErrorCode.permissionDenied
-                                    ? 'Kamera izni verilmedi. Ayarlardan QRFILE için kamera '
-                                        'iznini açın veya aşağıdan galeriden görsel seçin.'
-                                    : 'Kamera başlatılamadı (${error.errorCode.name}).',
+                                    ? tr('Kamera izni verilmedi. Ayarlardan QRFILE için kamera '
+                                        'iznini açın veya aşağıdan galeriden görsel seçin.', 'Camera permission was not granted. Enable camera access for QRFILE in Settings, or pick an image from the gallery below.')
+                                    : tr('Kamera başlatılamadı (${error.errorCode.name}).', 'Camera could not be started (${error.errorCode.name}).'),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white),
+                                style: TextStyle(color: Colors.white),
                               ),
                             ),
                           ),
@@ -372,6 +376,26 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                           );
                         }),
                       ),
+                      Positioned(
+                        left: 24,
+                        right: 24,
+                        bottom: 8,
+                        child: Row(
+                          children: [
+                            Icon(Icons.zoom_out_rounded, color: Colors.white70),
+                            Expanded(
+                              child: Slider(
+                                value: _zoom,
+                                onChanged: (v) {
+                                  setState(() => _zoom = v);
+                                  _c.setZoomScale(v).catchError((Object _) {});
+                                },
+                              ),
+                            ),
+                            Icon(Icons.zoom_in_rounded, color: Colors.white70),
+                          ],
+                        ),
+                      ),
                       if (_mos != null && _dec == null)
                         Positioned(
                           left: 12,
@@ -383,19 +407,19 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'Çoklu QR okunuyor • ${_mos!.count}/${_mos!.total} QR',
-                                  style: const TextStyle(
+                                  tr('Çoklu QR okunuyor • ${_mos!.count}/${_mos!.total} QR', 'Reading multi-QR • ${_mos!.count}/${_mos!.total} QR'),
+                                  style: TextStyle(
                                       color: Colors.white, fontWeight: FontWeight.w700),
                                 ),
-                                const SizedBox(height: 6),
+                                SizedBox(height: 6),
                                 LinearProgressIndicator(
                                   value: _mos!.count / _mos!.total,
                                   minHeight: 8,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Görselin tamamını kadraja alın; eksikler için kamerayı yavaşça gezdirin.',
+                                SizedBox(height: 6),
+                                Text(
+                                  tr('Görselin tamamını kadraja alın; eksikler için kamerayı yavaşça gezdirin.', 'Fit the whole image in the frame; move the camera slowly for any missing parts.'),
                                   style: TextStyle(color: Colors.white70, fontSize: 12),
                                 ),
                               ],
@@ -414,35 +438,37 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(Icons.motion_photos_on_rounded,
+                                    Icon(Icons.motion_photos_on_rounded,
                                         color: Color(0xFF22D3EE)),
-                                    const SizedBox(width: 8),
+                                    SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'Dosya alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}',
-                                        style: const TextStyle(
+                                        tr('Dosya alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}', 'Receiving file • ${(_dec!.progress * 100).toStringAsFixed(1)}%'),
+                                        style: TextStyle(
                                             color: Colors.white, fontWeight: FontWeight.w700),
                                       ),
                                     ),
                                     IconButton(
                                       visualDensity: VisualDensity.compact,
                                       onPressed: () => setState(() => _dec = null),
-                                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                                      tooltip: 'Alımı iptal et',
+                                      icon: Icon(Icons.close_rounded, color: Colors.white70),
+                                      tooltip: tr('Alımı iptal et', 'Cancel receiving'),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                SizedBox(height: 4),
                                 LinearProgressIndicator(
                                   value: _dec!.progress,
                                   minHeight: 8,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                const SizedBox(height: 6),
+                                SizedBox(height: 6),
                                 Text(
-                                  '${_dec!.known}/${_dec!.k} blok • ${_dec!.framesUsed} kare • '
-                                  '${formatBytes(_dec!.length)} • Telefonu sabit tutun',
-                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                  tr('${_dec!.known}/${_dec!.k} blok • ${_dec!.framesUsed} kare • '
+                                      '${formatBytes(_dec!.length)} • Telefonu sabit tutun',
+                                      '${_dec!.known}/${_dec!.k} blocks • ${_dec!.framesUsed} frames • '
+                                      '${formatBytes(_dec!.length)} • Hold the phone steady'),
+                                  style: TextStyle(color: Colors.white70, fontSize: 12),
                                 ),
                               ],
                             ),
@@ -454,36 +480,36 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                 // Alt panel: kameranın ALTINDA, sistem çubuğuyla çakışmaz.
                 Container(
                   color: Colors.black,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Her QR kod okunur. QRFILE kodları dosyaya dönüştürülür.',
+                      Text(
+                        tr('Her QR kod okunur. QRFILE kodları dosyaya dönüştürülür.', 'Any QR code can be read. QRFILE codes are turned into files.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white70, fontSize: 13),
                       ),
-                      const SizedBox(height: 10),
+                      SizedBox(height: 10),
                       Row(
                         children: [
                           Expanded(
                             child: FilledButton.icon(
                               onPressed: _handling ? null : () => _fromImage(ImageSource.camera),
-                              icon: const Icon(Icons.photo_camera_rounded),
-                              label: const FittedBox(child: Text('Fotoğrafla Oku')),
+                              icon: Icon(Icons.photo_camera_rounded),
+                              label: FittedBox(child: Text(tr('Fotoğrafla Oku', 'Read from Photo'))),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          SizedBox(width: 10),
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white54),
+                                side: BorderSide(color: Colors.white54),
                               ),
                               onPressed: _handling ? null : () => _fromImage(ImageSource.gallery),
-                              icon: const Icon(Icons.photo_library_rounded),
-                              label: const FittedBox(child: Text('Galeriden')),
+                              icon: Icon(Icons.photo_library_rounded),
+                              label: FittedBox(child: Text(tr('Galeriden', 'Gallery'))),
                             ),
                           ),
                         ],
@@ -501,13 +527,13 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 16),
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          padding: EdgeInsets.symmetric(horizontal: 32),
                           child: Text(_busyText!,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white)),
+                              style: TextStyle(color: Colors.white)),
                         ),
                       ],
                     ),
