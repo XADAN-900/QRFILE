@@ -25,7 +25,20 @@ Standart QR'a sığmayan dosyalar için, kırmızı/yeşil/mavi kanallarına ü�
 yerleştirilmiş **tek bir renkli QR** üretilir (kapasite 3 katı). Alıcı “Renkli QR – Fotoğraf
 Çek” ile fotoğrafını çeker; uygulama renk kanallarını ayırıp her katmanı ayrı çözer.
 
-## Kapasite (fiziksel sınır)
+### Akış QR (büyük dosyalar)
+
+Sabit tek QR'a sığmayan her dosya (100 MB'a kadar, her tür) otomatik olarak **Akış QR**
+ile gönderilir: ekranda tek bir QR alanı vardır, içeriği saniyede 5–9 kez değişir.
+LT fountain kodlaması kullanıldığı için alıcı hangi kareleri kaçırırsa kaçırsın,
+yeterli sayıda kare gördüğünde dosyanın tamamını kurar; sonunda SHA-256 ile doğrular.
+
+| Hız | Kare | Tahmini hız | 1 MB | 10 MB |
+|---|---|---|---|---|
+| Güvenli | 500 B × 5/sn | ~1,8 KB/sn | ~9 dk | ~1,5 sa |
+| Normal | 850 B × 7/sn | ~4,4 KB/sn | ~4 dk | ~40 dk |
+| Hızlı | 1300 B × 9/sn | ~8,6 KB/sn | ~2 dk | ~20 dk |
+
+## Sabit tek QR kapasitesi (fiziksel sınır)
 
 | Kod | Sıkıştırma sonrası en fazla |
 |---|---|

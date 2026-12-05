@@ -8,10 +8,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/file_types.dart';
+import '../core/fountain.dart';
 import '../core/payload.dart';
 import '../core/qr_engine.dart';
 import '../core/storage.dart';
 import 'qr_view.dart';
+import 'stream_screen.dart';
 import 'widgets.dart';
 
 /// Ön kontrolde akış sıkıştırmasının durdurulacağı eşik. Deflate ile bundan
@@ -33,60 +35,57 @@ class _AnalyzeResult {
   final QrMatrixSet? qr;
   final String? error;
   final int? compressedSize; // bilinmiyorsa null (ön kontrolde durduruldu)
+  final bool animated; // tek sabit QR'a sığmadı → akış QR
   const _AnalyzeResult({
     required this.originalSize,
     this.payload,
     this.qr,
     this.error,
     this.compressedSize,
+    this.animated = false,
   });
 }
 
-String _tooBigMessage(int original, int? compressed, bool allowColor) {
-  final cap = allowColor ? maxColorPayload : maxStandardPayload;
-  final comp = compressed == null
-      ? '${formatBytes(_precheckAbort)}\'tan fazla'
-      : formatBytes(compressed);
-  return 'Bu dosya tek bir QR koda sığmıyor.\n\n'
-      '• Dosya boyutu: ${formatBytes(original)}\n'
-      '• Sıkıştırma sonrası: $comp\n'
-      '• Tek standart QR kapasitesi: ${formatBytes(maxStandardPayload)}\n'
-      '• Tek renkli QR kapasitesi: ${formatBytes(maxColorPayload)}'
-      '${allowColor ? '' : ' (ayarlardan kapalı)'}\n\n'
-      'En büyük QR kod (Sürüm 40, 177×177) fiziksel olarak en fazla '
-      '${formatBytes(cap)} veri taşıyabilir. QRFILE dosyayı asla kesmez, '
-      'bozmaz veya eksik aktarmaz; bu yüzden QR kod oluşturulmadı.';
+String _tooBigMessage(int original) {
+  final hours = original / StreamSpeed.fast.effectiveBytesPerSecond / 3600;
+  return 'Bu dosya ${formatBytes(original)}. Akış QR ile en fazla '
+      '${formatBytes(maxAnimatedFileSize)} gönderilebilir.\n\n'
+      'Sebep: alıcı telefon dosyanın tamamını bellekte birleştirmek zorunda ve bu boyut '
+      'en hızlı ayarda bile yaklaşık ${hours.toStringAsFixed(1)} saat kesintisiz '
+      'kamera tutmak demek. Dosya kesilmez veya eksik aktarılmaz; bu yüzden gönderim '
+      'başlatılmadı. Dosyayı küçültüp (ör. videoyu sıkıştırıp) tekrar deneyin.';
 }
 
 _AnalyzeResult _analyze(_AnalyzeArgs a) {
   final size = File(a.path).lengthSync();
   final cap = a.allowColor ? maxColorPayload : maxStandardPayload;
+  var fitsSingle = true;
   if (a.compress) {
-    final est = streamingDeflateSize(a.path, _precheckAbort);
-    if (est == null) {
-      return _AnalyzeResult(
-          originalSize: size, error: _tooBigMessage(size, null, a.allowColor));
-    }
+    // RAM dostu ön kontrol: büyük dosyalar tek QR'a sığmaz, gereksiz deneme yapma.
+    if (streamingDeflateSize(a.path, _precheckAbort) == null) fitsSingle = false;
   } else if (size > cap) {
-    return _AnalyzeResult(
-        originalSize: size,
-        compressedSize: size,
-        error: _tooBigMessage(size, size, a.allowColor));
+    fitsSingle = false;
+  }
+  if (!fitsSingle && size > maxAnimatedFileSize) {
+    return _AnalyzeResult(originalSize: size, error: _tooBigMessage(size));
   }
   final raw = File(a.path).readAsBytesSync();
   final payload = buildPayload(a.name, raw, compress: a.compress);
-  try {
-    final qr = buildQr(BuildQrRequest(payload.bytes, a.ecc, a.allowColor, false));
-    return _AnalyzeResult(
-        originalSize: size, payload: payload, qr: qr, compressedSize: payload.compressedSize);
-  } on QrFileException {
-    return _AnalyzeResult(
-      originalSize: size,
-      payload: payload,
-      compressedSize: payload.compressedSize,
-      error: _tooBigMessage(size, payload.bytes.length, a.allowColor),
-    );
+  if (fitsSingle) {
+    try {
+      final qr = buildQr(BuildQrRequest(payload.bytes, a.ecc, a.allowColor, false));
+      return _AnalyzeResult(
+          originalSize: size, payload: payload, qr: qr, compressedSize: payload.compressedSize);
+    } on QrFileException {
+      // Tek sabit QR'a sığmadı → akış QR.
+    }
   }
+  return _AnalyzeResult(
+    originalSize: size,
+    payload: payload,
+    compressedSize: payload.compressedSize,
+    animated: true,
+  );
 }
 
 Uint8List _renderPng(QrMatrixSet qr) => renderQrPng(qr, scale: 10);
@@ -156,7 +155,7 @@ class _SendScreenState extends State<SendScreen> {
         _result = r;
         _busy = false;
       });
-      if (r.qr != null && r.payload != null) {
+      if ((r.qr != null || r.animated) && r.payload != null) {
         await HistoryStore.add(HistoryEntry(
           id: newId(),
           sent: true,
@@ -165,7 +164,7 @@ class _SendScreenState extends State<SendScreen> {
           payloadSize: r.payload!.bytes.length,
           sha256: r.payload!.sha256Hex,
           date: DateTime.now(),
-          kind: r.qr!.kind.name,
+          kind: r.animated ? 'animated' : r.qr!.kind.name,
         ));
       }
     } catch (e) {
@@ -221,8 +220,8 @@ class _SendScreenState extends State<SendScreen> {
             EmptyHint(
               icon: Icons.upload_file_rounded,
               title: 'Gönderilecek dosyayı seçin',
-              text: 'Her türlü dosya seçilebilir. QRFILE dosyayı kayıpsız sıkıştırır '
-                  've sığıyorsa tamamını tek bir QR koda yerleştirir.',
+              text: 'Her türlü dosya seçilebilir. Küçük dosyalar tek bir sabit QR koda '
+                  'yerleştirilir; büyük dosyalar otomatik olarak AKIŞ QR ile gönderilir.',
             ),
           if (_name != null) ...[
             FileHeaderCard(name: _name!, size: _size ?? r?.originalSize ?? 0),
@@ -250,7 +249,7 @@ class _SendScreenState extends State<SendScreen> {
                     Row(children: [
                       Icon(Icons.block_rounded, color: cs.onErrorContainer),
                       const SizedBox(width: 8),
-                      Text('Tek QR koda sığmıyor',
+                      Text('Gönderilemiyor',
                           style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
@@ -262,6 +261,68 @@ class _SendScreenState extends State<SendScreen> {
                 ),
               ),
             ),
+          if (r != null && r.animated && r.payload != null) ...[
+            Card(
+              color: cs.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(Icons.motion_photos_on_rounded, color: cs.onPrimaryContainer),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('AKIŞ QR ile gönderilecek',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                                color: cs.onPrimaryContainer)),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Dosya tek bir sabit QR koda sığmadığı için QRFILE onu tek bir QR '
+                      'alanında, içeriği saniyede birkaç kez değişen bir akış olarak '
+                      'gösterecek. Alıcı "QR Kod Tara" ekranını açıp kamerayı koda tutar; '
+                      'kaçırılan kareler otomatik telafi edilir, sonunda SHA-256 ile '
+                      'doğrulanır. İnternet gerekmez.',
+                      style: TextStyle(color: cs.onPrimaryContainer),
+                    ),
+                    const SizedBox(height: 10),
+                    for (final sp in StreamSpeed.values)
+                      Text(
+                        '• ${sp.label}: ≈ ${formatDuration(Duration(seconds: (r.payload!.bytes.length / sp.effectiveBytesPerSecond).ceil()))}',
+                        style: TextStyle(
+                            color: cs.onPrimaryContainer, fontWeight: FontWeight.w600),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            InfoTable(rows: [
+              ('Orijinal boyut', formatBytes(r.originalSize)),
+              ('Aktarılacak veri', formatBytes(r.payload!.bytes.length)),
+              ('Sıkıştırma', r.payload!.method.label),
+              ('SHA-256', r.payload!.sha256Hex),
+            ]),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => StreamSendScreen(
+                    payload: r.payload!.bytes,
+                    fileName: r.payload!.fileName,
+                    originalSize: r.originalSize,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.play_circle_fill_rounded),
+              label: const Text('Akış QR\'ı Başlat'),
+            ),
+          ],
           if (r != null && r.qr != null && r.payload != null) ...[
             GestureDetector(
               onTap: () => Navigator.push(

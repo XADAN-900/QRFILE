@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'core/qr_engine.dart';
 import 'core/file_types.dart';
+import 'core/fountain.dart';
 import 'ui/history_screen.dart';
 import 'ui/scan_screen.dart';
 import 'ui/send_screen.dart';
@@ -144,10 +145,11 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Tek QR kapasitesi (sıkıştırma sonrası): '
-                        'Standart QR ${formatBytes(maxStandardPayload)}, '
-                        'Renkli 3 katmanlı QR ${formatBytes(maxColorPayload)}. '
-                        'Metin ve kod dosyaları sıkıştırma ile çok daha büyük olabilir.',
+                        'Sabit tek QR: ${formatBytes(maxStandardPayload)} (renkli '
+                        '${formatBytes(maxColorPayload)}), sıkıştırma sonrası. Daha büyük '
+                        'dosyalar (${formatBytes(maxAnimatedFileSize)}\'a kadar, her tür) '
+                        'otomatik olarak AKIŞ QR ile gönderilir: tek QR alanı, içerik '
+                        'sürekli değişir, kaçan kareler kendiliğinden telafi edilir.',
                         style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                       ),
                     ),

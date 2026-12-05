@@ -338,3 +338,17 @@ bool hasCompleteSet(Iterable<String> texts) {
   }
   return layers.length == 3;
 }
+
+/// Akış QR karesini tek bir standart QR matrisine dönüştürür.
+QrMatrixSet encodeFrameQr(String text, {String ecc = 'M'}) {
+  final e = _encode(text, _levels[ecc]!, ecc);
+  if (e == null) throw const QrFileException('Kare QR koda sığmadı.');
+  return QrMatrixSet(
+    kind: QrKind.standard,
+    size: e.size,
+    layers: [e.bits],
+    version: (e.size - 17) ~/ 4,
+    ecc: ecc,
+    payloadBytes: 0,
+  );
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/file_types.dart';
+import '../core/fountain.dart';
 import '../core/qr_engine.dart';
 import '../core/storage.dart';
 import 'widgets.dart';
@@ -126,8 +127,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'Metin, kod, JSON, HTML gibi dosyalar 5–10 kat sıkışabildiği için '
                       'çok daha büyük olabilir. Fotoğraf, video, müzik, APK ve ZIP gibi '
                       'zaten sıkıştırılmış dosyalar küçülmez.\n\n'
-                      'Dosya sığmazsa QRFILE açıkça bildirir; dosya asla kesilmez veya '
-                      'birden fazla QR koda bölünmez.',
+                      'Sabit tek QR\'a sığmayan dosyalar otomatik olarak AKIŞ QR ile '
+                      'gönderilir: tek bir QR alanında içerik saniyede 5–9 kez değişir, '
+                      'fountain kodlama sayesinde kaçırılan kareler sonraki karelerle '
+                      'telafi edilir. Hız: Güvenli ≈ '
+                      '${formatBytes(StreamSpeed.safe.effectiveBytesPerSecond.round())}/sn, '
+                      'Normal ≈ ${formatBytes(StreamSpeed.normal.effectiveBytesPerSecond.round())}/sn, '
+                      'Hızlı ≈ ${formatBytes(StreamSpeed.fast.effectiveBytesPerSecond.round())}/sn. '
+                      'En fazla ${formatBytes(maxAnimatedFileSize)}. Dosya asla kesilmez; '
+                      'sonunda SHA-256 ile doğrulanır.',
                       style: TextStyle(color: cs.onSurfaceVariant),
                     ),
                   ),

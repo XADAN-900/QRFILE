@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qrfile/core/base45.dart';
+import 'package:qrfile/core/fountain.dart';
 import 'package:qrfile/core/payload.dart';
 import 'package:qrfile/core/qr_engine.dart';
 
@@ -87,5 +88,43 @@ void main() {
     print('Standart: $maxStandardPayload B, Renkli: $maxColorPayload B');
     expect(maxStandardPayload, greaterThan(2800));
     expect(maxColorPayload, greaterThan(8400));
+  });
+
+  for (final loss in [0.0, 0.3, 0.6]) {
+    test('Akış QR: %${(loss * 100).round()} kare kaybıyla tam dosya', () {
+      final raw = _random(150000, 77);
+      final p = buildPayload('video.mp4', raw);
+      final enc = FountainEncoder(p.bytes, 850, 123456789);
+      final rnd = Random(5);
+      FountainDecoder? dec;
+      var sent = 0;
+      for (var seed = 0; seed < enc.k * 6; seed++) {
+        sent++;
+        if (rnd.nextDouble() < loss) continue;
+        final f = parseFrame(enc.frameText(seed));
+        dec ??= FountainDecoder(f.sessionId, f.length, f.blockSize);
+        dec.add(f);
+        if (dec.done) break;
+      }
+      expect(dec!.done, isTrue);
+      // ignore: avoid_print
+      print('kayıp=$loss k=${enc.k} gönderilen kare=$sent kullanılan=${dec.framesUsed}');
+      final d = parsePayload(dec.result());
+      expect(d.data, raw);
+      expect(d.fileName, 'video.mp4');
+    });
+  }
+
+  test('Akış karesi QR olarak çizilip okunabiliyor', () {
+    final p = buildPayload('a.bin', _random(5000, 4));
+    for (final sp in StreamSpeed.values) {
+      final enc = FountainEncoder(p.bytes, sp.blockSize, 42);
+      final text = enc.frameText(enc.k + 3);
+      final qr = encodeFrameQr(text);
+      // ignore: avoid_print
+      print('${sp.label}: sürüm ${qr.version}');
+      final read = decodeQrImage(renderQrPng(qr, scale: 4));
+      expect(read, contains(text));
+    }
   });
 }

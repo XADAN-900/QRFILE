@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../core/file_types.dart';
+import '../core/fountain.dart';
 
 import '../core/payload.dart';
 import '../core/qr_engine.dart';
@@ -21,13 +26,15 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   final MobileScannerController _c = MobileScannerController(
     formats: const [BarcodeFormat.qrCode],
-    detectionSpeed: DetectionSpeed.normal,
+    detectionSpeed: DetectionSpeed.unrestricted,
     cameraResolution: const Size(1920, 1080),
   );
   bool _handling = false;
   bool _torch = false;
   String? _busyText;
   DateTime _lastHint = DateTime.fromMillisecondsSinceEpoch(0);
+  FountainDecoder? _dec;
+  DateTime _lastUi = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -38,6 +45,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    WakelockPlus.disable().catchError((Object _) {});
     _c.dispose();
     super.dispose();
   }
@@ -73,6 +81,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     for (final b in capture.barcodes) {
       final raw = b.rawValue;
       if (raw == null) continue;
+      if (isAnimatedFrame(raw)) {
+        _onFrame(raw);
+        continue;
+      }
       if (isColorLayerText(raw)) {
         _hint('Bu renkli bir QRFILE kodu. Aşağıdan "Renkli QR – Fotoğraf Çek" seçin.');
         continue;
@@ -85,14 +97,70 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _onFrame(String raw) {
+    FountainFrame f;
+    try {
+      f = parseFrame(raw);
+    } catch (_) {
+      return;
+    }
+    final dec = _dec;
+    if (dec == null || !dec.matches(f)) {
+      try {
+        _dec = FountainDecoder(f.sessionId, f.length, f.blockSize);
+      } catch (_) {
+        return;
+      }
+      WakelockPlus.enable().catchError((Object _) {});
+      setState(() {});
+    }
+    if (!_dec!.add(f)) return;
+    if (_dec!.done) {
+      final payload = _dec!.result();
+      _processPayload(payload);
+      return;
+    }
+    final now = DateTime.now();
+    if (now.difference(_lastUi).inMilliseconds > 120) {
+      _lastUi = now;
+      setState(() {});
+    }
+  }
+
   Future<void> _process(List<String> texts) async {
+    try {
+      await _processPayload(assemblePayload(texts));
+    } catch (e) {
+      if (!mounted) return;
+      await _showFailure(e is QrFileException ? e.message : 'Okuma hatası: $e');
+    }
+  }
+
+  Future<void> _showFailure(String msg) async {
+    setState(() {
+      _handling = false;
+      _busyText = null;
+      _dec = null;
+    });
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.error_outline_rounded),
+        title: const Text('Dosya alınamadı'),
+        content: Text(msg),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+      ),
+    );
+    _safeStart();
+  }
+
+  Future<void> _processPayload(Uint8List payload) async {
     setState(() {
       _handling = true;
       _busyText = 'Dosya yeniden oluşturuluyor ve SHA-256 doğrulanıyor…';
     });
     await _safeStop();
     try {
-      final payload = assemblePayload(texts);
       final file = await compute(parsePayload, payload);
       if (!mounted) return;
       await Navigator.pushReplacement(
@@ -101,21 +169,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       );
     } catch (e) {
       if (!mounted) return;
-      final msg = e is QrFileException ? e.message : 'Okuma hatası: $e';
-      setState(() {
-        _handling = false;
-        _busyText = null;
-      });
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.error_outline_rounded),
-          title: const Text('Dosya alınamadı'),
-          content: Text(msg),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
-        ),
-      );
-      _safeStart();
+      await _showFailure(e is QrFileException ? e.message : 'Okuma hatası: $e');
     }
   }
 
@@ -272,6 +326,55 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
               ],
             ),
           ),
+          if (_dec != null && _busyText == null)
+            Positioned(
+              left: 16,
+              right: 16,
+              top: 12,
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.motion_photos_on_rounded, color: Color(0xFF22D3EE)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Akış QR alınıyor • %${(_dec!.progress * 100).toStringAsFixed(1)}',
+                              style: const TextStyle(
+                                  color: Colors.white, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(() => _dec = null),
+                            icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                            tooltip: 'Alımı iptal et',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: _dec!.progress,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${_dec!.known}/${_dec!.k} blok • ${_dec!.framesUsed} kare • '
+                        '${formatBytes(_dec!.length)} • Telefonu sabit tutun',
+                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (_busyText != null)
             Positioned.fill(
               child: Container(
